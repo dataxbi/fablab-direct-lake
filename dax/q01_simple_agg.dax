@@ -22,7 +22,7 @@ SUMMARIZECOLUMNS(
     'Store'[s_state],
     'DateDim'[d_year],
     'DateDim'[d_moy],
-    FILTER( ALL('DateDim'), 'DateDim'[d_year] = 2001 ),
+    TREATAS({2001}, 'DateDim'[d_year]),
     "num_transactions",  COUNTROWS('StoreSales'),
     "total_net_paid",    SUM('StoreSales'[ss_net_paid]),
     "total_net_profit",  SUM('StoreSales'[ss_net_profit]),

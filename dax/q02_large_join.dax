@@ -26,8 +26,8 @@ TOPN(
         'Item'[i_manufact],
         'Store'[s_state],
         'DateDim'[d_year],
-        FILTER( ALL('DateDim'), 'DateDim'[d_year] = 2002 ),
-        FILTER( ALL('Item'), 'Item'[i_category] IN { "Books", "Electronics", "Sports" } ),
+        TREATAS({2002}, 'DateDim'[d_year]),
+        TREATAS({"Books", "Electronics", "Sports"}, 'Item'[i_category]),
         "num_sales",               COUNTROWS('StoreSales'),
         "total_ext_sales_price",   SUM('StoreSales'[ss_ext_sales_price]),
         "total_net_paid",          SUM('StoreSales'[ss_net_paid])
