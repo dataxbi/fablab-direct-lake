@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-This project benchmarks the performance of **Microsoft Fabric Direct Lake** semantic models by executing DAX queries against TPC-DS data stored in OneLake. It is the Direct Lake companion to `fablab-sql-endpoint`, using the same data, same six configurations, and the same cold/warm cache protocol — but measuring DAX query latency via the Power BI REST API instead of SQL via ODBC.
+This project benchmarks the performance of **Microsoft Fabric Direct Lake** semantic models by executing DAX queries against TPC-DS data stored in OneLake. It is the Direct Lake companion to `fablab-sql-endpoint`, using the same data and the same six configurations, but measuring DAX query latency via the Power BI REST API instead of SQL via ODBC.
+
+The benchmark protocol uses a **warmup + warm** approach: all queries are run once unmeasured to prime the cache, then run N times with timing recorded. The Fabric capacity remains **always active** — no pause/resume cycle.
 
 The goal is to produce objective latency metrics across six Direct Lake scenarios that inform decisions about Direct Lake performance under different Lakehouse configurations and fragmentation levels.
 
@@ -16,7 +18,7 @@ fablab-direct-lake/
 ├── specs/especificaciones.md         ← authoritative spec (Spanish)
 ├── provision/
 │   ├── setup_semantic_models.py      ← create 6 Direct Lake semantic models via Fabric REST API + TMDL
-│   └── capacity_manager.py           ← pause/resume Fabric capacity with polling (same as fablab-sql-endpoint)
+│   └── capacity_manager.py           ← pause/resume helper (kept for reference, NOT used by runner)
 ├── tmdl/                             ← TMDL templates for Direct Lake semantic models
 │   ├── model.tmdl
 │   ├── tables/
@@ -67,16 +69,14 @@ fablab-direct-lake/
 
 - **Scale factor**: SF100 only (~100 GB)
 - **Queries**: Q1–Q5 (see `dax/`)
-- **Cache modes**: cold (first run after capacity resume), warm (3 repetitions on hot capacity)
-- **Total executions**: 120 (cold: 30, warm: 90) + 1 capacity pause/resume cycle
+- **Cache protocol**: warmup (1 unmeasured pass) + warm (3 measured repetitions)
+- **Total measured executions**: 90 (6 endpoints × 5 queries × 3 reps)
+- **Capacity**: always active — no pause/resume
 
 ### Execution Order
 ```
-1. Pause Fabric capacity → poll until Paused  (flush caches)
-2. Resume Fabric capacity → poll until Active
-3. Cold block: run all (endpoint × query) once — true cold cache
-4. Warm block: run all (endpoint × query) 3 times — hot cache
-5. Pause Fabric capacity → poll until Paused
+1. Warmup block: run all (endpoint × query) once — NOT timed, NOT saved
+2. Warm block:   run all (endpoint × query) 3 times — TIMED, saved to results
 ```
 
 ---
@@ -86,12 +86,12 @@ fablab-direct-lake/
 1. **DAX via Power BI REST API** — `POST /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/executeQueries`. Returns JSON response; row count extracted from `results[0].tables[0].rows`. No ODBC driver needed.
 2. **Direct Lake binding via TMDL** — each semantic model is defined in TMDL format (plain text), parametrized by `schemaName` and `entitySource` (lakehouse vs warehouse). Deployed via Fabric Items API (`az rest`).
 3. **Authentication via Azure CLI** — `az account get-access-token --resource https://analysis.windows.net/powerbi/api`. Same pattern as `fablab-sql-endpoint`, different resource scope.
-4. **Cold cache via capacity pause/resume** — identical to `fablab-sql-endpoint`. `capacity_manager.py` is copied unchanged.
+4. **Warmup + warm protocol** — all queries run once unmeasured (warmup), then 3× measured (warm). Capacity always stays active; no pause/resume needed.
 5. **Secrets via environment variables only** — never hardcoded. See `.env.example`.
 6. **Six separate semantic models** — one per scenario. Each has identical schema (8 tables, 7 relationships) but different Delta table binding (schema name + lakehouse vs warehouse source).
 7. **DAX queries are schema-agnostic** — unlike SQL queries with `_S_` placeholder, DAX queries reference table names directly (e.g. `'StoreSales'`). The schema context is embedded in the semantic model binding, not in the query text.
 8. **`runner.py --endpoints` flag** — same as `fablab-sql-endpoint`. Pass endpoint IDs to run only a subset.
-9. **`--warm-only` flag** — skip pause/resume and cold block, run only warm block.
+9. **`cache_mode` always `warm`** — results CSV/JSON only contain warm executions. Warmup pass is silent (logged but not saved).
 10. **Results committed to repo** — `results/benchmark_{timestamp}.csv` and `results/benchmark_{timestamp}.json`.
 
 ---
@@ -128,7 +128,7 @@ Table name mapping (semantic model → Delta table):
 | `endpoint` | string | One of the 6 endpoint IDs |
 | `scale_factor` | string | `SF100` |
 | `query_id` | string | `q01`–`q05` |
-| `cache_mode` | string | `cold` or `warm` |
+| `cache_mode` | string | Always `warm` (warmup pass is unmeasured) |
 | `repetition` | int | Repetition number (1, 2, 3) |
 | `elapsed_ms` | float | Client-side elapsed time in milliseconds |
 | `rows_returned` | int | Number of rows in the DAX result set |
@@ -147,10 +147,6 @@ Table name mapping (semantic model → Delta table):
 | `FABRIC_LAKEHOUSE_ID` | Lakehouse item GUID |
 | `FABRIC_WAREHOUSE_NAME` | Warehouse item name |
 | `FABRIC_WAREHOUSE_ID` | Warehouse item GUID |
-| `FABRIC_CAPACITY_ID` | Fabric capacity GUID |
-| `FABRIC_CAPACITY_NAME` | ARM capacity name (for suspend/resume) |
-| `AZURE_SUBSCRIPTION_ID` | Azure subscription ID |
-| `AZURE_RESOURCE_GROUP` | Resource group containing the capacity |
 | `TENANT_ID` | Azure AD tenant ID |
 | `SM_DL_LH_DEFAULT_ID` | Dataset GUID — `dl_lakehouse_default` |
 | `SM_DL_LH_PARTITIONED_ID` | Dataset GUID — `dl_lakehouse_partitioned` |

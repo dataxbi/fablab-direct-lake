@@ -26,7 +26,7 @@ Este proyecto es el **complemento de Direct Lake** del benchmark `fablab-sql-end
 - La misma lógica de ejecución (cold/warm, pausa/reanudación de capacidad)
 - La misma estructura de resultados (CSV + JSON)
 
-La diferencia clave es el **motor de consulta**:
+Las diferencias clave son el **motor de consulta** y el **protocolo de ejecución**:
 
 | Aspecto | fablab-sql-endpoint | fablab-direct-lake |
 |---|---|---|
@@ -34,6 +34,8 @@ La diferencia clave es el **motor de consulta**:
 | Punto de conexión | SQL endpoint (LH / WH) | Modelo semántico Direct Lake |
 | Queries | 5 archivos `.sql` | 5 archivos `.dax` (`EVALUATE ...`) |
 | Aprovisionamiento adicional | Solo LH + WH (ya existentes) | 6 modelos semánticos Direct Lake |
+| Protocolo de caché | Pausa/reanuda capacidad → cold → warm | **Calentamiento no medido → warm medido (capacidad siempre activa)** |
+| Gestión de capacidad | Pausa/reanuda via Azure ARM API | **No aplica — capacidad permanece activa** |
 
 ---
 
@@ -42,7 +44,7 @@ La diferencia clave es el **motor de consulta**:
 ### Dentro del alcance
 - Creación de modelos semánticos Direct Lake (uno por escenario) via Fabric REST API
 - Ejecución de 5 queries DAX equivalentes a las SQL del proyecto hermano
-- Medición con caché fría y caliente (mismo protocolo que fablab-sql-endpoint)
+- Calentamiento no medido seguido de medición warm (3 repeticiones por combinación)
 - Seis escenarios: 3 configs de Lakehouse + 1 Warehouse + 2 fragmentados
 - Exportación de resultados a CSV y JSON
 - Análisis comparativo entre los seis escenarios Direct Lake
@@ -63,7 +65,7 @@ La diferencia clave es el **motor de consulta**:
 | Workspace | `FabLab_SQL_Endpoint` (configurable) | Fabric Workspace |
 | Lakehouse | `LH_01` (configurable) | Fabric Lakehouse |
 | Warehouse | `WH_01` (configurable) | Fabric Warehouse |
-| Capacidad | `fablab` — F64, West Europe | Fabric Capacity |
+| Capacidad | `fablab` — F64, West Europe (siempre activa durante el benchmark) | Fabric Capacity |
 
 Los modelos semánticos se crearán en el mismo workspace que contiene el Lakehouse y el Warehouse existentes.
 
@@ -177,29 +179,30 @@ Endpoints:    dl_lakehouse_default | dl_lakehouse_partitioned | dl_lakehouse_vor
               dl_warehouse | dl_lakehouse_frag | dl_warehouse_frag
 Scale factor: SF100 (único)
 Queries:      Q1 | Q2 | Q3 | Q4 | Q5
-Caché:        cold (1 rep tras pausa/reanudación) | warm (3 reps)
+Caché:        warmup no medido (1 pasada) | warm medido (3 reps)
 ```
 
-**Total de ejecuciones**:
-- Cold: 6 endpoints × 5 queries × 1 rep = **30 ejecuciones**
-- Warm: 6 endpoints × 5 queries × 3 reps = **90 ejecuciones**
-- **Total: 120 ejecuciones** + 1 ciclo de pausa/reanudación de capacidad
+**Total de ejecuciones medidas**:
+- Warm: 6 endpoints × 5 queries × 3 reps = **90 ejecuciones** (las únicas guardadas)
+- Warmup: 6 endpoints × 5 queries × 1 pasada = 30 ejecuciones (no medidas, no guardadas)
 
-### Orden de ejecución (idéntico a fablab-sql-endpoint)
+### Orden de ejecución
 
 ```
-1. Pausar capacidad → polling hasta Paused
-2. Reanudar capacidad → polling hasta Active
-3. Bloque cold: ejecutar todos los (endpoint × query) UNA vez
-4. Bloque warm: ejecutar todos los (endpoint × query) 3 veces
-5. Pausar capacidad → polling hasta Paused
+1. Bloque de calentamiento: ejecutar todos los (endpoint × query) UNA vez
+   → SIN medir, SIN guardar resultados (solo calienta las cachés)
+2. Bloque warm: ejecutar todos los (endpoint × query) 3 veces
+   → MIDIENDO cada ejecución y guardando resultados
 ```
+
+> **Nota:** La capacidad Fabric permanece **siempre activa** durante todo el benchmark.
+> No se realizan pausas ni reanudaciones.
 
 ---
 
 ## 9. Métricas capturadas
 
-Por cada ejecución individual (idéntico a fablab-sql-endpoint):
+Por cada ejecución individual (solo bloque warm):
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -208,7 +211,7 @@ Por cada ejecución individual (idéntico a fablab-sql-endpoint):
 | `endpoint` | string | ID del endpoint (uno de los 6) |
 | `scale_factor` | string | `SF100` |
 | `query_id` | string | `q01`–`q05` |
-| `cache_mode` | string | `cold`, `warm` |
+| `cache_mode` | string | Siempre `warm` (el calentamiento previo no se mide) |
 | `repetition` | int | Número de repetición (1, 2, 3) |
 | `elapsed_ms` | float | Tiempo transcurrido en milisegundos (client-side) |
 | `rows_returned` | int | Número de filas devueltas por la query DAX |
@@ -286,10 +289,6 @@ fablab-direct-lake/
 | `FABRIC_LAKEHOUSE_ID` | GUID del Lakehouse (para binding Direct Lake) |
 | `FABRIC_WAREHOUSE_NAME` | Nombre del Warehouse |
 | `FABRIC_WAREHOUSE_ID` | GUID del Warehouse (para binding Direct Lake) |
-| `FABRIC_CAPACITY_ID` | GUID de la capacidad Fabric |
-| `FABRIC_CAPACITY_NAME` | Nombre ARM de la capacidad |
-| `AZURE_SUBSCRIPTION_ID` | ID de la suscripción Azure |
-| `AZURE_RESOURCE_GROUP` | Grupo de recursos de la capacidad |
 | `TENANT_ID` | ID del tenant de Azure AD |
 | `SM_DL_LH_DEFAULT_ID` | Dataset GUID — `dl_lakehouse_default` |
 | `SM_DL_LH_PARTITIONED_ID` | Dataset GUID — `dl_lakehouse_partitioned` |
