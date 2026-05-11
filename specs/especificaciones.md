@@ -135,7 +135,7 @@ Se crea un modelo semántico por escenario. Cada modelo tiene las mismas 8 tabla
 ### Creación de modelos
 
 Los modelos se crean mediante `provision/setup_semantic_models.py`, que:
-1. Lee variables de entorno (`FABRIC_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_WAREHOUSE_ID`)
+1. Lee variables de entorno (`SM_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_WAREHOUSE_ID`)
 2. Para cada escenario, construye la definición TMDL parametrizada (schema + binding lakehouse/warehouse)
 3. Despliega el modelo via `POST /v1/workspaces/{id}/semanticModels` (Fabric REST API, `az rest`)
 4. Imprime los IDs generados para añadir al `.env`

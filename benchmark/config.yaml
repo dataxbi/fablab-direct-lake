@@ -4,7 +4,7 @@
 # The Fabric capacity is assumed to be always active — no pause/resume is performed.
 
 # Power BI group ID (= Fabric workspace ID) used in the executeQueries REST endpoint
-powerbi_group_id: "${FABRIC_WORKSPACE_ID}"
+powerbi_group_id: "${SM_WORKSPACE_ID}"
 
 # Direct Lake semantic model endpoints (dataset_id set after provisioning)
 endpoints:

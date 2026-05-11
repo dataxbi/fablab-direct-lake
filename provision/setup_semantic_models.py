@@ -1,14 +1,16 @@
 """
 provision/setup_semantic_models.py
 Provisions six Direct Lake semantic models (one per benchmark scenario)
-in the specified Fabric workspace via the Fabric Items REST API.
+in the SM workspace via the Fabric Items REST API.
 
 Each model uses the shared TMDL templates in tmdl/, parametrised for its
 schema name and data source function (Lakehouse vs Warehouse).
+The M expression embeds the Lakehouse/Warehouse artifact ID explicitly for
+cross-workspace Direct Lake binding.
 
 Prerequisites:
-  - az login (Fabric Contributor access on the workspace)
-  - .env populated with FABRIC_WORKSPACE_ID
+  - az login (Fabric Contributor on SM workspace; access to data workspace)
+  - .env populated with SM_WORKSPACE_ID, FABRIC_LAKEHOUSE_ID, FABRIC_WAREHOUSE_ID
 
 After running, copy the printed item IDs into .env as SM_DL_*_ID variables.
 
@@ -42,42 +44,42 @@ ENDPOINTS = [
         "id": "dl_lakehouse_default",
         "display_name": "SM_DL_LH_Default",
         "schema_name": "benchmark_default",
-        "datasource_fn": "Lakehouse.Contents(null)",
+        "source_type": "lakehouse",
         "env_key": "SM_DL_LH_DEFAULT_ID",
     },
     {
         "id": "dl_lakehouse_partitioned",
         "display_name": "SM_DL_LH_Partitioned",
         "schema_name": "benchmark_partitioned",
-        "datasource_fn": "Lakehouse.Contents(null)",
+        "source_type": "lakehouse",
         "env_key": "SM_DL_LH_PARTITIONED_ID",
     },
     {
         "id": "dl_lakehouse_vorder",
         "display_name": "SM_DL_LH_VOrder",
         "schema_name": "benchmark_vorder",
-        "datasource_fn": "Lakehouse.Contents(null)",
+        "source_type": "lakehouse",
         "env_key": "SM_DL_LH_VORDER_ID",
     },
     {
         "id": "dl_warehouse",
         "display_name": "SM_DL_WH",
         "schema_name": "benchmark",
-        "datasource_fn": "Warehouse.Contents(null)",
+        "source_type": "warehouse",
         "env_key": "SM_DL_WH_ID",
     },
     {
         "id": "dl_lakehouse_frag",
         "display_name": "SM_DL_LH_Frag",
         "schema_name": "benchmark_frag",
-        "datasource_fn": "Lakehouse.Contents(null)",
+        "source_type": "lakehouse",
         "env_key": "SM_DL_LH_FRAG_ID",
     },
     {
         "id": "dl_warehouse_frag",
         "display_name": "SM_DL_WH_Frag",
         "schema_name": "benchmark_frag",
-        "datasource_fn": "Warehouse.Contents(null)",
+        "source_type": "warehouse",
         "env_key": "SM_DL_WH_FRAG_ID",
     },
 ]
@@ -168,7 +170,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    workspace_id = os.environ["FABRIC_WORKSPACE_ID"]
+    workspace_id = os.environ["SM_WORKSPACE_ID"]
+    lakehouse_id = os.environ["FABRIC_LAKEHOUSE_ID"]
+    warehouse_id = os.environ["FABRIC_WAREHOUSE_ID"]
     tmdl_dir = Path(__file__).resolve().parents[1] / "tmdl"
 
     logger.info("Loading TMDL templates from %s ...", tmdl_dir)
@@ -180,11 +184,16 @@ def main() -> None:
     provisioned: list[tuple[str, str]] = []
 
     for ep in ENDPOINTS:
+        datasource_fn = (
+            f'Lakehouse.Contents("{lakehouse_id}")'
+            if ep["source_type"] == "lakehouse"
+            else f'Warehouse.Contents("{warehouse_id}")'
+        )
         logger.info(
             "Provisioning %s  (schema=%s, source=%s)",
-            ep["display_name"], ep["schema_name"], ep["datasource_fn"],
+            ep["display_name"], ep["schema_name"], ep["source_type"],
         )
-        parts = _build_parts(templates, ep["schema_name"], ep["datasource_fn"])
+        parts = _build_parts(templates, ep["schema_name"], datasource_fn)
 
         if args.dry_run:
             logger.info("  [DRY-RUN] %d parts ready — skipping API call.", len(parts))
