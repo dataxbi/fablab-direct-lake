@@ -70,7 +70,16 @@ Las diferencias clave son el **motor de consulta** y el **protocolo de ejecució
 
 Los modelos semánticos se crean en el workspace `FabLab_Direct_Lake`, pero bindan directamente al Lakehouse y al Warehouse del workspace `FabLab_SQL_Endpoint` mediante sus GUIDs de artefacto (cross-workspace Direct Lake on OneLake binding).
 
-**Todos los modelos usan Direct Lake on OneLake**: los conectores `Lakehouse.Contents("{LAKEHOUSE_ID}")` y `Warehouse.Contents("{WAREHOUSE_ID}")` leen los ficheros Delta directamente desde OneLake, sin pasar por el SQL analytics endpoint. Esto los distingue de Direct Lake on SQL (que usaría `Sql.Database()` u `OneLake.SqlAnalytics()`).
+**Todos los modelos usan Direct Lake on OneLake**: la expresión M del `DatabaseQuery` usa el conector `AzureStorage.DataLake` apuntando a la URL de OneLake:
+```m
+let
+    Source = AzureStorage.DataLake(
+        "https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{artifact_id}",
+        [HierarchicalNavigation=true])
+in
+    Source
+```
+donde `{DATA_WORKSPACE_ID}` es el workspace `FabLab_SQL_Endpoint` y `{artifact_id}` es el GUID del Lakehouse o Warehouse. Los ficheros Delta se leen directamente desde OneLake, sin pasar por el SQL analytics endpoint. Esto los distingue de Direct Lake on SQL (que usaría `Sql.Database()` u `OneLake.SqlAnalytics()`), que no se usa en este proyecto. La navegación al schema se declara en cada tabla via `schemaName` en el entity partition, no en la expresión M.
 
 El script de aprovisionamiento construye la expresión M de cada partición con el GUID de artefacto explícito (no nombre) para garantizar el binding cross-workspace.
 
@@ -139,7 +148,7 @@ Se crea un modelo semántico por escenario. Cada modelo tiene las mismas 8 tabla
 ### Creación de modelos
 
 Los modelos se crean mediante `provision/setup_semantic_models.py`, que:
-1. Lee variables de entorno (`SM_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_WAREHOUSE_ID`)
+1. Lee variables de entorno (`SM_WORKSPACE_ID`, `DATA_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_WAREHOUSE_ID`)
 2. Para cada escenario, construye la definición TMDL parametrizada (schema + binding lakehouse/warehouse)
 3. Despliega el modelo via `POST /v1/workspaces/{id}/semanticModels` (Fabric REST API, `az rest`)
 4. Imprime los IDs generados para añadir al `.env`
@@ -297,10 +306,12 @@ fablab-direct-lake/
 
 | Variable | Descripción |
 |---|---|
+| `DATA_WORKSPACE_NAME` | Nombre del workspace de datos (`FabLab_SQL_Endpoint`) |
+| `DATA_WORKSPACE_ID` | GUID del workspace de datos — parte de la URL OneLake en la expresión M del TMDL |
 | `FABRIC_LAKEHOUSE_NAME` | Nombre del Lakehouse (referencia; no usado en código) |
-| `FABRIC_LAKEHOUSE_ID` | GUID del Lakehouse — incrustado en la expresión M del TMDL para binding cross-workspace (`Lakehouse.Contents("{id}")`) |
+| `FABRIC_LAKEHOUSE_ID` | GUID del Lakehouse — combinado con `DATA_WORKSPACE_ID` para construir la URL OneLake (`https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{FABRIC_LAKEHOUSE_ID}`) |
 | `FABRIC_WAREHOUSE_NAME` | Nombre del Warehouse (referencia; no usado en código) |
-| `FABRIC_WAREHOUSE_ID` | GUID del Warehouse — incrustado en la expresión M del TMDL para binding cross-workspace (`Warehouse.Contents("{id}")`) |
+| `FABRIC_WAREHOUSE_ID` | GUID del Warehouse — combinado con `DATA_WORKSPACE_ID` para construir la URL OneLake (`https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{FABRIC_WAREHOUSE_ID}`) |
 
 ### Modelos semánticos (se obtienen ejecutando `provision/setup_semantic_models.py`)
 

@@ -84,7 +84,7 @@ fablab-direct-lake/
 ## Key Design Decisions
 
 1. **DAX via Power BI REST API** — `POST /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/executeQueries`. Returns JSON response; row count extracted from `results[0].tables[0].rows`. No ODBC driver needed.
-2. **Direct Lake on OneLake — cross-workspace binding via TMDL** — All six semantic models use **Direct Lake on OneLake**: the `Lakehouse.Contents("{FABRIC_LAKEHOUSE_ID}")` / `Warehouse.Contents("{FABRIC_WAREHOUSE_ID}")` connectors read Delta files directly from OneLake, bypassing the SQL analytics endpoint entirely. This is distinct from Direct Lake on SQL (`Sql.Database()` / `OneLake.SqlAnalytics()`), which is NOT used here. Models are deployed to workspace `FabLab_Direct_Lake` but bind to Lakehouse/Warehouse data in workspace `FabLab_SQL_Endpoint` using explicit artifact GUIDs (not friendly names) for reliable cross-workspace binding. The `{DATASOURCE_FUNCTION}` placeholder in `model.tmdl` is replaced at provision time by `setup_semantic_models.py`. Each table uses an entity-type partition (`mode: directLake`, `entityName`, `schemaName`, `expressionSource: DatabaseQuery`), which is the standard TMDL form for Direct Lake on OneLake.
+2. **Direct Lake on OneLake — cross-workspace binding via TMDL** — All six semantic models use **Direct Lake on OneLake**: the `AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{artifact_id}", [HierarchicalNavigation=true])` connector reads Delta files directly from OneLake, bypassing the SQL analytics endpoint entirely. This is distinct from Direct Lake on SQL (`Sql.Database()` / `OneLake.SqlAnalytics()`), which is NOT used here. Models are deployed to workspace `FabLab_Direct_Lake` but bind to Lakehouse/Warehouse data in workspace `FabLab_SQL_Endpoint` (identified by `DATA_WORKSPACE_ID`) using explicit artifact GUIDs (not friendly names) for reliable cross-workspace binding. The `{DATASOURCE_FUNCTION}` placeholder in `model.tmdl` is replaced at provision time by `setup_semantic_models.py` with the full `AzureStorage.DataLake(...)` call. Schema resolution is handled per-table via `schemaName` in the entity partition (NOT in the M expression). Each table uses an entity-type partition (`mode: directLake`, `entityName`, `schemaName`, `expressionSource: DatabaseQuery`), which is the standard TMDL form for Direct Lake on OneLake.
 3. **Authentication via Azure CLI** — `az account get-access-token --resource https://analysis.windows.net/powerbi/api`. Same pattern as `fablab-sql-endpoint`, different resource scope.
 4. **Warmup + warm protocol** — all queries run once unmeasured (warmup), then 3× measured (warm). Capacity always stays active; no pause/resume needed.
 5. **Secrets via environment variables only** — never hardcoded. See `.env.example`.
@@ -103,7 +103,7 @@ Each model has:
 - 7 relationships (all Many-to-One from `store_sales` to dimension tables)
 - No measures (DAX queries use ad-hoc `EVALUATE` statements)
 - Compatibility level 1604+ (required for Direct Lake)
-- Connector: `Lakehouse.Contents("{id}")` (lakehouse models) or `Warehouse.Contents("{id}")` (warehouse models) — both read Delta files from OneLake directly
+- Connector: `AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{artifact_id}", [HierarchicalNavigation=true])` — reads Delta files from OneLake directly (works for both Lakehouse and Warehouse artifacts)
 - Partition type: `entity` with `mode: directLake`, `entityName`, `schemaName`, `expressionSource: DatabaseQuery`
 
 Table name mapping (semantic model → Delta table):
@@ -147,10 +147,12 @@ Two Fabric workspaces are involved: the **semantic models workspace** (`FabLab_D
 |---|---|---|
 | `SM_WORKSPACE_NAME` | No (reference) | Name of the SM workspace (`FabLab_Direct_Lake`) |
 | `SM_WORKSPACE_ID` | **Yes** | GUID of the SM workspace — used by `setup_semantic_models.py` and `config.yaml` (`powerbi_group_id`) |
+| `DATA_WORKSPACE_NAME` | No (reference) | Name of the data workspace (`FabLab_SQL_Endpoint`) |
+| `DATA_WORKSPACE_ID` | **Yes** | GUID of the data workspace — combined with artifact ID to build the OneLake URL in the TMDL M expression |
 | `FABRIC_LAKEHOUSE_NAME` | No (reference) | Lakehouse item name (`LH_01`) |
-| `FABRIC_LAKEHOUSE_ID` | **Yes** | Lakehouse GUID — embedded into TMDL M expression: `Lakehouse.Contents("{id}")` for cross-workspace DL binding |
+| `FABRIC_LAKEHOUSE_ID` | **Yes** | Lakehouse GUID — combined with `DATA_WORKSPACE_ID` to form `https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{id}` |
 | `FABRIC_WAREHOUSE_NAME` | No (reference) | Warehouse item name (`WH_01`) |
-| `FABRIC_WAREHOUSE_ID` | **Yes** | Warehouse GUID — embedded into TMDL M expression: `Warehouse.Contents("{id}")` for cross-workspace DL binding |
+| `FABRIC_WAREHOUSE_ID` | **Yes** | Warehouse GUID — combined with `DATA_WORKSPACE_ID` to form `https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{id}` |
 | `SM_DL_LH_DEFAULT_ID` | **Yes** | Dataset GUID — `dl_lakehouse_default` |
 | `SM_DL_LH_PARTITIONED_ID` | **Yes** | Dataset GUID — `dl_lakehouse_partitioned` |
 | `SM_DL_LH_VORDER_ID` | **Yes** | Dataset GUID — `dl_lakehouse_vorder` |
