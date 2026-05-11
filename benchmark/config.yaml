@@ -1,14 +1,7 @@
 # benchmark/config.yaml
 # Test matrix for the TPC-DS Direct Lake semantic model benchmark.
 # All fields are used by benchmark/runner.py.
-
-# Fabric capacity (required for cold-cache pause/resume)
-capacity:
-  subscription_id: "${AZURE_SUBSCRIPTION_ID}"
-  resource_group:  "${AZURE_RESOURCE_GROUP}"
-  capacity_name:   "${FABRIC_CAPACITY_NAME}"
-  pause_timeout_sec:  600   # 10 minutes
-  resume_timeout_sec: 600
+# The Fabric capacity is assumed to be always active — no pause/resume is performed.
 
 # Power BI group ID (= Fabric workspace ID) used in the executeQueries REST endpoint
 powerbi_group_id: "${FABRIC_WORKSPACE_ID}"
@@ -51,7 +44,7 @@ queries:
   q04: dax/q04_complex_tpcds.dax
   q05: dax/q05_window_function.dax
 
-# Warm repetitions per query per endpoint (cold is always 1)
+# Warm repetitions per query per endpoint
 warm_repetitions: 3
 
 # DAX query timeout in seconds (per execution)

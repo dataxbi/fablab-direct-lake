@@ -2,20 +2,17 @@
 benchmark/runner.py
 Main TPC-DS benchmark runner for Fabric Direct Lake semantic models.
 
-Execution order per scale-factor block (default):
-  1. Pause + Resume Fabric capacity  → flush caches for cold start
-  2. Cold block: run all (endpoint × query) once via Power BI executeQueries API
-  3. Warm block: run all (endpoint × query) N times
-  4. Pause Fabric capacity
+Execution order per scale-factor block:
+  1. Warmup block: run all (endpoint × query) once — NOT timed, NOT saved.
+     This primes the Direct Lake cache on an already-active capacity.
+  2. Warm block: run all (endpoint × query) N times — TIMED, saved to results.
 
-With --warm-only:
-  - Skip pause/resume, skip cold block, skip final pause.
-  - Only runs the warm block (capacity must already be Active).
+The Fabric capacity is assumed to be always active. No pause/resume is performed.
 
 Usage:
     py benchmark/runner.py [--config benchmark/config.yaml] [--sf SF10 SF100]
                            [--endpoints dl_warehouse_frag dl_lakehouse_frag]
-                           [--warm-only] [--dry-run]
+                           [--dry-run]
 """
 
 import argparse
@@ -32,7 +29,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from benchmark.connection import execute_dax, get_access_token
 from benchmark.utils import RunResult, Timer, save_results, setup_logging
-from provision.capacity_manager import pause_capacity, resume_capacity
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -47,7 +43,6 @@ def run_dax_query(
     endpoint_cfg: dict,
     query_id: str,
     dax: str,
-    cache_mode: str,
     repetition: int,
     scale_factor: str,
     group_id: str,
@@ -66,7 +61,7 @@ def run_dax_query(
         endpoint=endpoint_id,
         scale_factor=scale_factor,
         query_id=query_id,
-        cache_mode=cache_mode,
+        cache_mode="warm",
         repetition=repetition,
         elapsed_ms=round(t.elapsed_ms, 2),
         rows_returned=rows,
@@ -74,8 +69,8 @@ def run_dax_query(
         error_message=error_msg,
     )
     logger.info(
-        "[%s] %s | %s | %s | rep=%d | %.0f ms | rows=%d | %s",
-        scale_factor, endpoint_id, query_id, cache_mode,
+        "[%s] %s | %s | rep=%d | %.0f ms | rows=%d | %s",
+        scale_factor, endpoint_id, query_id,
         repetition, result.elapsed_ms, rows, final_status,
     )
     return result
@@ -90,9 +85,7 @@ def run_benchmark(
     scale_factors: list[str],
     dry_run: bool,
     endpoints_filter: list[str] | None = None,
-    warm_only: bool = False,
 ) -> list[RunResult]:
-    cap_cfg = config["capacity"]
     group_id = os.path.expandvars(config["powerbi_group_id"])
 
     endpoints = config["endpoints"]
@@ -125,37 +118,19 @@ def run_benchmark(
         logger.info("Starting scale factor block: %s", sf)
         logger.info("=" * 60)
 
-        if not dry_run and not warm_only:
-            # Pause + resume to flush all in-memory Direct Lake caches (cold start)
-            logger.info("Pausing Fabric capacity to flush caches for cold block (%s)...", sf)
-            pause_capacity(
-                subscription_id=os.path.expandvars(cap_cfg["subscription_id"]),
-                resource_group=os.path.expandvars(cap_cfg["resource_group"]),
-                capacity_name=os.path.expandvars(cap_cfg["capacity_name"]),
-                timeout_sec=cap_cfg.get("pause_timeout_sec", 600),
-            )
-            logger.info("Resuming Fabric capacity for %s block...", sf)
-            resume_capacity(
-                subscription_id=os.path.expandvars(cap_cfg["subscription_id"]),
-                resource_group=os.path.expandvars(cap_cfg["resource_group"]),
-                capacity_name=os.path.expandvars(cap_cfg["capacity_name"]),
-                timeout_sec=cap_cfg.get("resume_timeout_sec", 600),
-            )
+        # --- Warmup block (1 pass each, NOT measured, NOT saved) ---
+        logger.info("Warmup block (%s) — priming Direct Lake cache, not measuring...", sf)
+        for ep_id, ep_cfg in endpoints.items():
+            for qid, dax in queries.items():
+                if dry_run:
+                    logger.info("[DRY-RUN] warmup | %s | %s | %s", sf, ep_id, qid)
+                    continue
+                dataset_id = os.path.expandvars(ep_cfg["dataset_id"])
+                with Timer() as t:
+                    _, status = execute_dax(group_id, dataset_id, dax, token, timeout_sec)
+                logger.debug("warmup | %s | %s | %s | %.0f ms | %s", sf, ep_id, qid, t.elapsed_ms, status)
 
-        # --- Cold block (1 repetition each) ---
-        if not warm_only:
-            logger.info("Cold block (%s)...", sf)
-            for ep_id, ep_cfg in endpoints.items():
-                for qid, dax in queries.items():
-                    if dry_run:
-                        logger.info("[DRY-RUN] cold | %s | %s | %s", sf, ep_id, qid)
-                        continue
-                    result = run_dax_query(
-                        ep_id, ep_cfg, qid, dax, "cold", 1, sf, group_id, token, timeout_sec
-                    )
-                    all_results.append(result)
-
-        # --- Warm block (N repetitions each) ---
+        # --- Warm block (N repetitions each, MEASURED) ---
         logger.info("Warm block (%s, %d reps)...", sf, warm_reps)
         for rep in range(1, warm_reps + 1):
             for ep_id, ep_cfg in endpoints.items():
@@ -164,18 +139,9 @@ def run_benchmark(
                         logger.info("[DRY-RUN] warm | %s | %s | %s | rep=%d", sf, ep_id, qid, rep)
                         continue
                     result = run_dax_query(
-                        ep_id, ep_cfg, qid, dax, "warm", rep, sf, group_id, token, timeout_sec
+                        ep_id, ep_cfg, qid, dax, rep, sf, group_id, token, timeout_sec
                     )
                     all_results.append(result)
-
-        if not dry_run and not warm_only:
-            logger.info("Pausing Fabric capacity after %s block...", sf)
-            pause_capacity(
-                subscription_id=os.path.expandvars(cap_cfg["subscription_id"]),
-                resource_group=os.path.expandvars(cap_cfg["resource_group"]),
-                capacity_name=os.path.expandvars(cap_cfg["capacity_name"]),
-                timeout_sec=cap_cfg.get("pause_timeout_sec", 600),
-            )
 
         logger.info("Scale factor %s complete.", sf)
 
@@ -219,17 +185,9 @@ def main() -> None:
         ),
     )
     parser.add_argument(
-        "--warm-only",
-        action="store_true",
-        help=(
-            "Skip capacity pause/resume, skip the cold block, and skip the final pause. "
-            "Runs only the warm block. Capacity must already be Active."
-        ),
-    )
-    parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Print what would be executed without actually running queries or touching capacity.",
+        help="Print what would be executed without actually running queries.",
     )
     args = parser.parse_args()
 
@@ -246,7 +204,6 @@ def main() -> None:
         scale_factors,
         dry_run=args.dry_run,
         endpoints_filter=args.endpoints,
-        warm_only=args.warm_only,
     )
 
 

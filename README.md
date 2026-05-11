@@ -15,9 +15,11 @@ Six Direct Lake endpoints are tested:
 | `dl_lakehouse_frag` | Lakehouse `LH_01` | `benchmark_frag` — fragmented `store_sales` (~28.8K files) |
 | `dl_warehouse_frag` | Warehouse `WH_01` | `benchmark_frag` — fragmented `store_sales` (~28.8K files) |
 
-Five TPC-DS-inspired DAX queries are run at **SF100 (~100 GB)** scale in two cache modes:
-- **Cold** — first run after capacity resume (true cold cache)
-- **Warm** — 3 repetitions on a hot, active capacity
+Five TPC-DS-inspired DAX queries are run at **SF100 (~100 GB)** scale with a **warmup + warm** protocol:
+- **Warmup** — all queries run once unmeasured to prime the Direct Lake cache
+- **Warm** — 3 measured repetitions per query/endpoint combination
+
+The Fabric capacity stays **always active** — no pause/resume cycle.
 
 ---
 
@@ -73,11 +75,8 @@ Copy `.env.example` to `.env` and fill in the values.
 ## Running the benchmark
 
 ```powershell
-# Full benchmark (cold + warm)
+# Full benchmark (warmup + warm)
 py benchmark/runner.py
-
-# Warm only (capacity must already be Active)
-py benchmark/runner.py --warm-only
 
 # Specific endpoints only
 py benchmark/runner.py --endpoints dl_lakehouse_frag dl_warehouse_frag
