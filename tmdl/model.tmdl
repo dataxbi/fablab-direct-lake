@@ -1,88 +1,52 @@
-// model.tmdl
-// Direct Lake on OneLake semantic model template for TPC-DS benchmark tables.
-//
-// All six benchmark models use Direct Lake on OneLake: partitions read Delta files
-// stored in OneLake directly via the Azure Data Lake Storage connector, bypassing
-// the SQL analytics endpoint entirely.
-//
-// The DatabaseQuery named expression uses the AzureStorage.DataLake connector:
-//   AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/{workspace_id}/{artifact_id}",
-//                         [HierarchicalNavigation=true])
-// where {workspace_id} is the DATA workspace (FabLab_SQL_Endpoint) and {artifact_id}
-// is the Lakehouse or Warehouse GUID.  Schema navigation is NOT done in the M expression;
-// instead, each table partition declares schemaName, which the engine resolves at query time.
-//
-// This differs from Direct Lake on SQL (Sql.Database / OneLake.SqlAnalytics), which
-// routes through the SQL analytics endpoint and is NOT used in this project.
-//
-// Placeholders replaced by provision/setup_semantic_models.py at provision time:
-//   {SCHEMA_NAME}         — e.g. benchmark_default, benchmark_partitioned, etc.
-//   {DATASOURCE_FUNCTION} — AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/
-//                           {DATA_WORKSPACE_ID}/{FABRIC_LAKEHOUSE_ID or FABRIC_WAREHOUSE_ID}",
-//                           [HierarchicalNavigation=true])
-//
-// Each table partition uses the entity source type (mode: directLake) which is the
-// standard TMDL representation for Direct Lake models. entityName maps to the Delta
-// table name and schemaName to the schema within the lakehouse/warehouse.
-
-database 'TPC-DS Direct Lake'
-	compatibilityLevel: 1604
-
 model Model
 	culture: en-US
 	defaultPowerBIDataSourceVersion: powerBI_V3
 	discourageImplicitMeasures
 
-	relationship 'ss_date->d_date_sk'
-		fromTable: StoreSales
-		fromColumn: ss_sold_date_sk
-		toTable: DateDim
-		toColumn: d_date_sk
-
-	relationship 'ss_item->i_item_sk'
-		fromTable: StoreSales
-		fromColumn: ss_item_sk
-		toTable: Item
-		toColumn: i_item_sk
-
-	relationship 'ss_store->s_store_sk'
-		fromTable: StoreSales
-		fromColumn: ss_store_sk
-		toTable: Store
-		toColumn: s_store_sk
-
-	relationship 'ss_customer->c_customer_sk'
-		fromTable: StoreSales
-		fromColumn: ss_customer_sk
-		toTable: Customer
-		toColumn: c_customer_sk
-
-	relationship 'ss_cdemo->cd_demo_sk'
-		fromTable: StoreSales
-		fromColumn: ss_cdemo_sk
-		toTable: CustomerDemographics
-		toColumn: cd_demo_sk
-
-	relationship 'ss_promo->p_promo_sk'
-		fromTable: StoreSales
-		fromColumn: ss_promo_sk
-		toTable: Promotion
-		toColumn: p_promo_sk
-
-	relationship 'ss_hdemo->hd_demo_sk'
-		fromTable: StoreSales
-		fromColumn: ss_hdemo_sk
-		toTable: HouseholdDemographics
-		toColumn: hd_demo_sk
-
 	expression DatabaseQuery
 		kind: m
-		lineageTag: 8f4e7b2c-1a3d-4f6e-9c2b-7d5a1e8f3b4c
 
-		expression = 
+		expression =
 				let
 				    Source = {DATASOURCE_FUNCTION}
 				in
 				    Source
 
 	annotation PBI_QueryOrder = ["StoreSales","DateDim","Item","Store","Customer","CustomerDemographics","Promotion","HouseholdDemographics"]
+
+ref table StoreSales
+ref table DateDim
+ref table Item
+ref table Store
+ref table Customer
+ref table CustomerDemographics
+ref table Promotion
+ref table HouseholdDemographics
+
+relationship 'ss_date->d_date_sk'
+	fromColumn: StoreSales.ss_sold_date_sk
+	toColumn: DateDim.d_date_sk
+
+relationship 'ss_item->i_item_sk'
+	fromColumn: StoreSales.ss_item_sk
+	toColumn: Item.i_item_sk
+
+relationship 'ss_store->s_store_sk'
+	fromColumn: StoreSales.ss_store_sk
+	toColumn: Store.s_store_sk
+
+relationship 'ss_customer->c_customer_sk'
+	fromColumn: StoreSales.ss_customer_sk
+	toColumn: Customer.c_customer_sk
+
+relationship 'ss_cdemo->cd_demo_sk'
+	fromColumn: StoreSales.ss_cdemo_sk
+	toColumn: CustomerDemographics.cd_demo_sk
+
+relationship 'ss_promo->p_promo_sk'
+	fromColumn: StoreSales.ss_promo_sk
+	toColumn: Promotion.p_promo_sk
+
+relationship 'ss_hdemo->hd_demo_sk'
+	fromColumn: StoreSales.ss_hdemo_sk
+	toColumn: HouseholdDemographics.hd_demo_sk

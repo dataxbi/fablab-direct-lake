@@ -102,6 +102,8 @@ def _load_tmdl_templates(tmdl_dir: Path) -> dict[str, str]:
     Returns {api_definition_path: raw_content}.
     """
     templates: dict[str, str] = {}
+    templates["definition.pbism"] = (tmdl_dir / "definition.pbism").read_text(encoding="utf-8")
+    templates["definition/database.tmdl"] = (tmdl_dir / "database.tmdl").read_text(encoding="utf-8")
     templates["definition/model.tmdl"] = (tmdl_dir / "model.tmdl").read_text(encoding="utf-8")
     for tbl_file in sorted((tmdl_dir / "tables").glob("*.tmdl")):
         templates[f"definition/tables/{tbl_file.name}"] = tbl_file.read_text(encoding="utf-8")
@@ -117,11 +119,24 @@ def _parametrize(content: str, schema_name: str, datasource_fn: str) -> str:
     )
 
 
+def _strip_comments(content: str) -> str:
+    """Remove // comments and lineageTag properties (auto-generated; not accepted by Fabric API)."""
+    lines = []
+    for ln in content.splitlines():
+        stripped = ln.strip()
+        if stripped.startswith("//") or stripped.startswith("lineageTag:"):
+            continue
+        lines.append(ln)
+    return "\n".join(lines)
+
+
 def _build_parts(templates: dict[str, str], schema_name: str, datasource_fn: str) -> list[dict]:
     """Render templates and encode each as base64 for the Fabric Items API."""
     parts = []
     for path, content in templates.items():
         rendered = _parametrize(content, schema_name, datasource_fn)
+        if path.endswith(".tmdl"):
+            rendered = _strip_comments(rendered)
         parts.append({
             "path": path,
             "payload": base64.b64encode(rendered.encode("utf-8")).decode("ascii"),
@@ -137,6 +152,8 @@ def _create_model(
     token: str,
 ) -> str:
     """POST to Fabric Items API to create the semantic model. Returns the item ID."""
+    import time
+
     url = f"{FABRIC_API}/workspaces/{workspace_id}/semanticModels"
     body = {
         "displayName": display_name,
@@ -151,7 +168,68 @@ def _create_model(
         raise RuntimeError(
             f"Failed to create '{display_name}': {resp.status_code} {resp.text[:500]}"
         )
-    return resp.json()["id"]
+
+    # 201 Synchronous: item is in the response body
+    if resp.status_code == 201:
+        data = resp.json()
+        if data and "id" in data:
+            return data["id"]
+
+    # 202 Asynchronous: poll the Location URL until the operation completes
+    if resp.status_code == 202:
+        location = resp.headers.get("Location")
+        if not location:
+            raise RuntimeError(
+                f"202 response for '{display_name}' but no Location header."
+            )
+        logger.info("  Operation accepted (202), polling %s ...", location)
+        for attempt in range(30):
+            time.sleep(4)
+            poll = requests.get(location, headers=headers, timeout=30)
+            if not poll.ok:
+                raise RuntimeError(
+                    f"Polling failed for '{display_name}': {poll.status_code} {poll.text[:300]}"
+                )
+            try:
+                data = poll.json()
+            except Exception:
+                data = None
+            logger.debug("  Poll attempt %d: %s", attempt + 1, str(data)[:200])
+            if isinstance(data, dict):
+                status = data.get("status", "")
+                if status == "Succeeded":
+                    # ID can be in data["result"]["itemId"] or data["itemId"] or data["id"]
+                    item_id = (
+                        (data.get("result") or {}).get("itemId")
+                        or (data.get("result") or {}).get("id")
+                        or data.get("itemId")
+                        or data.get("id")
+                    )
+                    if item_id:
+                        return item_id
+                    # Fabric sometimes returns no ID in the LRO body — list and match by name
+                    logger.info("  ID not in LRO response; looking up by display name ...")
+                    list_resp = requests.get(
+                        f"{FABRIC_API}/workspaces/{workspace_id}/semanticModels",
+                        headers=headers,
+                        timeout=30,
+                    )
+                    if list_resp.ok:
+                        for item in list_resp.json().get("value", []):
+                            if item.get("displayName") == display_name:
+                                return item["id"]
+                    raise RuntimeError(
+                        f"Operation succeeded for '{display_name}' but could not find item ID."
+                    )
+                if status == "Failed":
+                    raise RuntimeError(
+                        f"Operation failed for '{display_name}': {data}"
+                    )
+        raise RuntimeError(f"Timed out waiting for '{display_name}' to be created.")
+
+    raise RuntimeError(
+        f"Unexpected status {resp.status_code} for '{display_name}': {resp.text[:300]}"
+    )
 
 
 def main() -> None:

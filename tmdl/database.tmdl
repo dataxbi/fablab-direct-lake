@@ -1,0 +1,3 @@
+database 'TPC-DS Direct Lake'
+	compatibilityLevel: 1604
+	compatibilityMode: powerBI
