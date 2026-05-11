@@ -1,8 +1,22 @@
 // model.tmdl
-// Direct Lake semantic model template for TPC-DS benchmark tables.
-// Placeholders replaced by provision/setup_semantic_models.py:
+// Direct Lake on OneLake semantic model template for TPC-DS benchmark tables.
+//
+// All six benchmark models use Direct Lake on OneLake: partitions read Delta files
+// stored in OneLake directly, bypassing the SQL analytics endpoint entirely.
+// The Fabric-native connectors used here ARE the Direct Lake on OneLake connectors:
+//   - Lakehouse.Contents("{id}") → reads Delta files from a Fabric Lakehouse in OneLake
+//   - Warehouse.Contents("{id}") → reads Delta files from a Fabric Warehouse in OneLake
+// These differ from the Direct Lake on SQL connectors (Sql.Database / OneLake.SqlAnalytics),
+// which go through the SQL analytics endpoint and are NOT used in this project.
+//
+// Placeholders replaced by provision/setup_semantic_models.py at provision time:
 //   {SCHEMA_NAME}         — e.g. benchmark_default, benchmark_partitioned, etc.
-//   {DATASOURCE_FUNCTION} — Lakehouse.Contents(null)  OR  Warehouse.Contents(null)
+//   {DATASOURCE_FUNCTION} — Lakehouse.Contents("{FABRIC_LAKEHOUSE_ID}")
+//                           OR Warehouse.Contents("{FABRIC_WAREHOUSE_ID}")
+//
+// Each table partition uses the entity source type (mode: directLake) which is the
+// standard TMDL representation for Direct Lake models. entityName maps to the Delta
+// table name and schemaName to the schema within the lakehouse/warehouse.
 
 database 'TPC-DS Direct Lake'
 	compatibilityLevel: 1604

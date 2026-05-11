@@ -68,7 +68,11 @@ Las diferencias clave son el **motor de consulta** y el **protocolo de ejecució
 | Warehouse | `FabLab_SQL_Endpoint` | `WH_01` (configurable) | Fabric Warehouse |
 | Capacidad | — | F64 de pruebas, West Europe (siempre activa durante el benchmark) | Fabric Capacity |
 
-Los modelos semánticos se crean en el workspace `FabLab_Direct_Lake`, pero bindan directamente al Lakehouse y al Warehouse del workspace `FabLab_SQL_Endpoint` mediante sus GUIDs de artefacto (cross-workspace Direct Lake binding). El script de aprovisionamiento construye la expresión M de cada partición con `Lakehouse.Contents("{LAKEHOUSE_ID}")` / `Warehouse.Contents("{WAREHOUSE_ID}")` explícito.
+Los modelos semánticos se crean en el workspace `FabLab_Direct_Lake`, pero bindan directamente al Lakehouse y al Warehouse del workspace `FabLab_SQL_Endpoint` mediante sus GUIDs de artefacto (cross-workspace Direct Lake on OneLake binding).
+
+**Todos los modelos usan Direct Lake on OneLake**: los conectores `Lakehouse.Contents("{LAKEHOUSE_ID}")` y `Warehouse.Contents("{WAREHOUSE_ID}")` leen los ficheros Delta directamente desde OneLake, sin pasar por el SQL analytics endpoint. Esto los distingue de Direct Lake on SQL (que usaría `Sql.Database()` u `OneLake.SqlAnalytics()`).
+
+El script de aprovisionamiento construye la expresión M de cada partición con el GUID de artefacto explícito (no nombre) para garantizar el binding cross-workspace.
 
 ---
 

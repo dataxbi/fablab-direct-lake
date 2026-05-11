@@ -84,7 +84,7 @@ fablab-direct-lake/
 ## Key Design Decisions
 
 1. **DAX via Power BI REST API** — `POST /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/executeQueries`. Returns JSON response; row count extracted from `results[0].tables[0].rows`. No ODBC driver needed.
-2. **Cross-workspace Direct Lake binding via TMDL** — semantic models are deployed to workspace `FabLab_Direct_Lake`, but bind to Lakehouse/Warehouse in workspace `FabLab_SQL_Endpoint`. The M expression in `model.tmdl` uses explicit artifact IDs: `Lakehouse.Contents("{FABRIC_LAKEHOUSE_ID}")` / `Warehouse.Contents("{FABRIC_WAREHOUSE_ID}")`. The `{DATASOURCE_FUNCTION}` placeholder is replaced at provision time by `setup_semantic_models.py`. Models deployed via Fabric Items API (`az rest`).
+2. **Direct Lake on OneLake — cross-workspace binding via TMDL** — All six semantic models use **Direct Lake on OneLake**: the `Lakehouse.Contents("{FABRIC_LAKEHOUSE_ID}")` / `Warehouse.Contents("{FABRIC_WAREHOUSE_ID}")` connectors read Delta files directly from OneLake, bypassing the SQL analytics endpoint entirely. This is distinct from Direct Lake on SQL (`Sql.Database()` / `OneLake.SqlAnalytics()`), which is NOT used here. Models are deployed to workspace `FabLab_Direct_Lake` but bind to Lakehouse/Warehouse data in workspace `FabLab_SQL_Endpoint` using explicit artifact GUIDs (not friendly names) for reliable cross-workspace binding. The `{DATASOURCE_FUNCTION}` placeholder in `model.tmdl` is replaced at provision time by `setup_semantic_models.py`. Each table uses an entity-type partition (`mode: directLake`, `entityName`, `schemaName`, `expressionSource: DatabaseQuery`), which is the standard TMDL form for Direct Lake on OneLake.
 3. **Authentication via Azure CLI** — `az account get-access-token --resource https://analysis.windows.net/powerbi/api`. Same pattern as `fablab-sql-endpoint`, different resource scope.
 4. **Warmup + warm protocol** — all queries run once unmeasured (warmup), then 3× measured (warm). Capacity always stays active; no pause/resume needed.
 5. **Secrets via environment variables only** — never hardcoded. See `.env.example`.
@@ -99,10 +99,12 @@ fablab-direct-lake/
 ## Semantic Model TMDL Structure
 
 Each model has:
-- 8 tables bound to OneLake Delta tables in Direct Lake mode
+- 8 tables bound to OneLake Delta tables in **Direct Lake on OneLake** mode
 - 7 relationships (all Many-to-One from `store_sales` to dimension tables)
 - No measures (DAX queries use ad-hoc `EVALUATE` statements)
 - Compatibility level 1604+ (required for Direct Lake)
+- Connector: `Lakehouse.Contents("{id}")` (lakehouse models) or `Warehouse.Contents("{id}")` (warehouse models) — both read Delta files from OneLake directly
+- Partition type: `entity` with `mode: directLake`, `entityName`, `schemaName`, `expressionSource: DatabaseQuery`
 
 Table name mapping (semantic model → Delta table):
 
