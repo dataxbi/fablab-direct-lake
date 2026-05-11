@@ -171,6 +171,7 @@ def main() -> None:
     args = parser.parse_args()
 
     workspace_id = os.environ["SM_WORKSPACE_ID"]
+    data_workspace_id = os.environ["DATA_WORKSPACE_ID"]
     lakehouse_id = os.environ["FABRIC_LAKEHOUSE_ID"]
     warehouse_id = os.environ["FABRIC_WAREHOUSE_ID"]
     tmdl_dir = Path(__file__).resolve().parents[1] / "tmdl"
@@ -184,10 +185,11 @@ def main() -> None:
     provisioned: list[tuple[str, str]] = []
 
     for ep in ENDPOINTS:
+        artifact_id = lakehouse_id if ep["source_type"] == "lakehouse" else warehouse_id
         datasource_fn = (
-            f'Lakehouse.Contents("{lakehouse_id}")'
-            if ep["source_type"] == "lakehouse"
-            else f'Warehouse.Contents("{warehouse_id}")'
+            f'AzureStorage.DataLake('
+            f'"https://onelake.dfs.fabric.microsoft.com/{data_workspace_id}/{artifact_id}", '
+            f'[HierarchicalNavigation=true])'
         )
         logger.info(
             "Provisioning %s  (schema=%s, source=%s)",

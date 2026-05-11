@@ -2,17 +2,24 @@
 // Direct Lake on OneLake semantic model template for TPC-DS benchmark tables.
 //
 // All six benchmark models use Direct Lake on OneLake: partitions read Delta files
-// stored in OneLake directly, bypassing the SQL analytics endpoint entirely.
-// The Fabric-native connectors used here ARE the Direct Lake on OneLake connectors:
-//   - Lakehouse.Contents("{id}") → reads Delta files from a Fabric Lakehouse in OneLake
-//   - Warehouse.Contents("{id}") → reads Delta files from a Fabric Warehouse in OneLake
-// These differ from the Direct Lake on SQL connectors (Sql.Database / OneLake.SqlAnalytics),
-// which go through the SQL analytics endpoint and are NOT used in this project.
+// stored in OneLake directly via the Azure Data Lake Storage connector, bypassing
+// the SQL analytics endpoint entirely.
+//
+// The DatabaseQuery named expression uses the AzureStorage.DataLake connector:
+//   AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/{workspace_id}/{artifact_id}",
+//                         [HierarchicalNavigation=true])
+// where {workspace_id} is the DATA workspace (FabLab_SQL_Endpoint) and {artifact_id}
+// is the Lakehouse or Warehouse GUID.  Schema navigation is NOT done in the M expression;
+// instead, each table partition declares schemaName, which the engine resolves at query time.
+//
+// This differs from Direct Lake on SQL (Sql.Database / OneLake.SqlAnalytics), which
+// routes through the SQL analytics endpoint and is NOT used in this project.
 //
 // Placeholders replaced by provision/setup_semantic_models.py at provision time:
 //   {SCHEMA_NAME}         — e.g. benchmark_default, benchmark_partitioned, etc.
-//   {DATASOURCE_FUNCTION} — Lakehouse.Contents("{FABRIC_LAKEHOUSE_ID}")
-//                           OR Warehouse.Contents("{FABRIC_WAREHOUSE_ID}")
+//   {DATASOURCE_FUNCTION} — AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/
+//                           {DATA_WORKSPACE_ID}/{FABRIC_LAKEHOUSE_ID or FABRIC_WAREHOUSE_ID}",
+//                           [HierarchicalNavigation=true])
 //
 // Each table partition uses the entity source type (mode: directLake) which is the
 // standard TMDL representation for Direct Lake models. entityName maps to the Delta
@@ -76,6 +83,6 @@ model Model
 				let
 				    Source = {DATASOURCE_FUNCTION}
 				in
-				    Source[schemas]{[Name="{SCHEMA_NAME}"]}[Data]
+				    Source
 
 	annotation PBI_QueryOrder = ["StoreSales","DateDim","Item","Store","Customer","CustomerDemographics","Promotion","HouseholdDemographics"]
