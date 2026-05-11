@@ -34,6 +34,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 FABRIC_API = "https://api.fabric.microsoft.com/v1"
+POWERBI_API = "https://api.powerbi.com/v1.0/myorg"
 _AZ_CMD = "az.cmd" if sys.platform == "win32" else "az"
 
 # ---------------------------------------------------------------------------
@@ -232,6 +233,57 @@ def _create_model(
     )
 
 
+def _refresh_dataset(
+    workspace_id: str,
+    dataset_id: str,
+    display_name: str,
+    token: str,
+    timeout_sec: int = 600,
+    poll_interval_sec: int = 10,
+) -> str:
+    """
+    Trigger a Power BI dataset refresh and poll until it completes.
+    Returns the final refresh status ("Completed", "Failed", "Disabled", etc.).
+    Raises RuntimeError on HTTP/API errors (not on a "Failed" refresh status).
+    """
+    import time
+
+    base = f"{POWERBI_API}/groups/{workspace_id}/datasets/{dataset_id}/refreshes"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    body = {"notifyOption": "NoNotification"}
+
+    resp = requests.post(base, json=body, headers=headers, timeout=60)
+    if resp.status_code not in (200, 202):
+        raise RuntimeError(
+            f"Refresh request failed for '{display_name}': "
+            f"{resp.status_code} {resp.text[:300]}"
+        )
+
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        time.sleep(poll_interval_sec)
+        poll = requests.get(f"{base}?$top=1", headers=headers, timeout=30)
+        if not poll.ok:
+            raise RuntimeError(
+                f"Refresh polling failed for '{display_name}': "
+                f"{poll.status_code} {poll.text[:300]}"
+            )
+        items = poll.json().get("value", [])
+        if not items:
+            continue
+        status = items[0].get("status", "Unknown")
+        if status != "Unknown" and status != "InProgress":
+            return status
+        logger.info("  Refresh in progress for '%s' ...", display_name)
+
+    raise RuntimeError(
+        f"Timed out waiting for refresh of '{display_name}' after {timeout_sec}s."
+    )
+
+
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -245,6 +297,10 @@ def main() -> None:
     parser.add_argument(
         "--dry-run", action="store_true",
         help="Log what would be created without calling the Fabric API.",
+    )
+    parser.add_argument(
+        "--no-refresh", action="store_true",
+        help="Skip the Direct Lake refresh after each model is created.",
     )
     args = parser.parse_args()
 
@@ -283,6 +339,35 @@ def main() -> None:
         item_id = _create_model(workspace_id, ep["display_name"], parts, token)
         logger.info("  Created: id=%s", item_id)
         provisioned.append((ep["env_key"], item_id))
+
+        if args.no_refresh:
+            continue
+
+        # dl_lakehouse_frag is known to fail refresh (too many Parquet files).
+        # Treat its refresh failure as a warning; everything else is fatal.
+        allow_refresh_failure = ep["id"] == "dl_lakehouse_frag"
+        try:
+            logger.info("  Refreshing %s ...", ep["display_name"])
+            status = _refresh_dataset(workspace_id, item_id, ep["display_name"], token)
+            if status == "Completed":
+                logger.info("  Refresh completed for %s.", ep["display_name"])
+            elif allow_refresh_failure:
+                logger.warning(
+                    "  Refresh status=%s for %s (excluded from benchmark — ignoring).",
+                    status, ep["display_name"],
+                )
+            else:
+                raise RuntimeError(
+                    f"Refresh of '{ep['display_name']}' ended with status={status}"
+                )
+        except RuntimeError as exc:
+            if allow_refresh_failure:
+                logger.warning(
+                    "  Refresh of %s failed (excluded from benchmark — ignoring): %s",
+                    ep["display_name"], exc,
+                )
+            else:
+                raise
 
     print()
     print("─" * 60)

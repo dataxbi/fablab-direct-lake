@@ -24,9 +24,10 @@ endpoints:
     dataset_id:  "${SM_DL_WH_ID}"
     description: "Direct Lake → Warehouse — standard configuration (benchmark)"
 
-  dl_lakehouse_frag:
-    dataset_id:  "${SM_DL_LH_FRAG_ID}"
-    description: "Direct Lake → Lakehouse — fragmented store_sales (benchmark_frag)"
+  # dl_lakehouse_frag is intentionally excluded from the benchmark:
+  # the Lakehouse fragmented table has too many small Parquet files (no OPTIMIZE)
+  # and the Direct Lake refresh fails. The semantic model is still provisioned
+  # (see provision/setup_semantic_models.py) but no DAX queries run against it.
 
   dl_warehouse_frag:
     dataset_id:  "${SM_DL_WH_FRAG_ID}"

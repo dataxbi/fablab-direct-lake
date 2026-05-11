@@ -11,7 +11,7 @@ The Fabric capacity is assumed to be always active. No pause/resume is performed
 
 Usage:
     py benchmark/runner.py [--config benchmark/config.yaml] [--sf SF10 SF100]
-                           [--endpoints dl_warehouse_frag dl_lakehouse_frag]
+                           [--endpoints dl_warehouse dl_warehouse_frag]
                            [--dry-run]
 """
 
