@@ -11,7 +11,7 @@
 
 Medir el rendimiento del modo **Direct Lake** de los modelos semánticos de Microsoft Fabric ejecutando queries DAX equivalentes a las queries SQL del benchmark `fablab-sql-endpoint`, sobre los mismos datos TPC-DS en las mismas condiciones de escala, caché y configuración de tablas.
 
-El resultado del proyecto será un conjunto de métricas objetivas (latencias, fiabilidad) que permitirán comparar el rendimiento de los seis escenarios de Direct Lake entre sí, y estimar el impacto de:
+El resultado del proyecto será un conjunto de métricas objetivas (latencias, fiabilidad) que permitirán comparar el rendimiento de los cinco escenarios benchmarcados de Direct Lake entre sí, y estimar el impacto de:
 - La configuración de las tablas Delta en el Lakehouse (sin optimización, particionado, V-Order)
 - El tipo de fuente (Lakehouse vs Warehouse)
 - La fragmentación de ficheros Parquet
@@ -22,7 +22,7 @@ El resultado del proyecto será un conjunto de métricas objetivas (latencias, f
 
 Este proyecto es el **complemento de Direct Lake** del benchmark `fablab-sql-endpoint`. Comparte:
 - El mismo dataset TPC-DS SF100 ya ingestado en OneLake
-- Los mismos seis escenarios (mismos schemas en Lakehouse y Warehouse)
+- Los mismos seis escenarios físicos (mismos schemas en Lakehouse y Warehouse), de los cuales **cinco se benchmarcan**
 - Una lógica similar de ejecución.
 - La misma estructura de resultados (CSV + JSON)
 
@@ -45,9 +45,9 @@ Las diferencias clave son el **motor de consulta** y el **protocolo de ejecució
 - Creación de modelos semánticos Direct Lake (uno por escenario) via Fabric REST API
 - Ejecución de 5 queries DAX equivalentes a las SQL del proyecto hermano
 - Calentamiento no medido seguido de medición warm (3 repeticiones por combinación)
-- Seis escenarios: 3 configs de Lakehouse + 1 Warehouse + 2 fragmentados
+- Seis escenarios físicos: 3 configs de Lakehouse + 1 Warehouse + 2 fragmentados; **`dl_lakehouse_frag` se aprovisiona pero no se benchmarca** (su refresco Direct Lake falla por el exceso de ficheros Parquet)
 - Exportación de resultados a CSV y JSON
-- Análisis comparativo entre los seis escenarios Direct Lake
+- Análisis comparativo entre los cinco escenarios Direct Lake benchmarcados
 
 ### Fuera del alcance
 - Generación e ingesta de datos (ya realizada en fablab-sql-endpoint)
@@ -130,8 +130,10 @@ Se crea un modelo semántico por escenario. Cada modelo tiene las mismas 8 tabla
 | `dl_lakehouse_partitioned` | `SM_DL_LH_Partitioned` | Lakehouse `LH_01` | `benchmark_partitioned` |
 | `dl_lakehouse_vorder` | `SM_DL_LH_VOrder` | Lakehouse `LH_01` | `benchmark_vorder` |
 | `dl_warehouse` | `SM_DL_WH` | Warehouse `WH_01` | `benchmark` |
-| `dl_lakehouse_frag` | `SM_DL_LH_Frag` | Lakehouse `LH_01` | `benchmark_frag` |
+| `dl_lakehouse_frag` ⚠ | `SM_DL_LH_Frag` | Lakehouse `LH_01` | `benchmark_frag` |
 | `dl_warehouse_frag` | `SM_DL_WH_Frag` | Warehouse `WH_01` | `benchmark_frag` |
+
+> ⚠ **`dl_lakehouse_frag` se aprovisiona pero queda fuera del benchmark**: su tabla Delta tiene ~28.8K ficheros Parquet pequeños (sin OPTIMIZE) y el refresco Direct Lake falla. El script `setup_semantic_models.py` lo crea y trata el fallo de refresco como un warning. `dl_warehouse_frag` sí se benchmarca porque el Warehouse aplica auto-compactación periódica y consolida la tabla a ~139 ficheros.
 
 ### Relaciones del modelo semántico
 
@@ -151,7 +153,8 @@ Los modelos se crean mediante `provision/setup_semantic_models.py`, que:
 1. Lee variables de entorno (`SM_WORKSPACE_ID`, `DATA_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_WAREHOUSE_ID`)
 2. Para cada escenario, construye la definición TMDL parametrizada (schema + binding lakehouse/warehouse)
 3. Despliega el modelo via `POST /v1/workspaces/{id}/semanticModels` (Fabric REST API, `az rest`)
-4. Imprime los IDs generados para añadir al `.env`
+4. Lanza un refresco Direct Lake (`POST /v1.0/myorg/groups/{id}/datasets/{id}/refreshes`) y espera a que termine; un fallo de refresco es fatal salvo para `dl_lakehouse_frag`, donde se permite el fallo (warning). El paso se puede saltar con `--no-refresh`.
+5. Imprime los IDs generados para añadir al `.env`
 
 ---
 
@@ -190,15 +193,16 @@ Cinco queries DAX, equivalentes funcionales de las cinco SQL de `fablab-sql-endp
 
 ```
 Endpoints:    dl_lakehouse_default | dl_lakehouse_partitioned | dl_lakehouse_vorder
-              dl_warehouse | dl_lakehouse_frag | dl_warehouse_frag
+              dl_warehouse | dl_warehouse_frag
+              (dl_lakehouse_frag se aprovisiona pero NO se benchmarca)
 Scale factor: SF100 (único)
 Queries:      Q1 | Q2 | Q3 | Q4 | Q5
 Caché:        warmup no medido (1 pasada) | warm medido (3 reps)
 ```
 
 **Total de ejecuciones medidas**:
-- Warm: 6 endpoints × 5 queries × 3 reps = **90 ejecuciones** (las únicas guardadas)
-- Warmup: 6 endpoints × 5 queries × 1 pasada = 30 ejecuciones (no medidas, no guardadas)
+- Warm: 5 endpoints × 5 queries × 3 reps = **75 ejecuciones** (las únicas guardadas)
+- Warmup: 5 endpoints × 5 queries × 1 pasada = 25 ejecuciones (no medidas, no guardadas)
 
 ### Orden de ejecución
 
@@ -245,7 +249,7 @@ fablab-direct-lake/
 ├── specs/
 │   └── especificaciones.md        # Este documento
 ├── provision/
-│   ├── setup_semantic_models.py   # Crea 6 modelos Direct Lake via Fabric REST API
+│   ├── setup_semantic_models.py   # Crea 6 modelos Direct Lake via Fabric REST API + refresca
 │   └── capacity_manager.py        # Pausa/reanudación de capacidad (mismo que fablab-sql-endpoint)
 ├── tmdl/                          # Plantillas TMDL parametrizables
 │   ├── model.tmdl
@@ -321,7 +325,7 @@ fablab-direct-lake/
 | `SM_DL_LH_PARTITIONED_ID` | Dataset GUID — `dl_lakehouse_partitioned` |
 | `SM_DL_LH_VORDER_ID` | Dataset GUID — `dl_lakehouse_vorder` |
 | `SM_DL_WH_ID` | Dataset GUID — `dl_warehouse` |
-| `SM_DL_LH_FRAG_ID` | Dataset GUID — `dl_lakehouse_frag` |
+| `SM_DL_LH_FRAG_ID` | Dataset GUID — `dl_lakehouse_frag` (aprovisionado pero excluido del benchmark) |
 | `SM_DL_WH_FRAG_ID` | Dataset GUID — `dl_warehouse_frag` |
 
 ---

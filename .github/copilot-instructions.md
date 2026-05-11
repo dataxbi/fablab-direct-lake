@@ -60,8 +60,9 @@ fablab-direct-lake/
 | `dl_lakehouse_partitioned` | `SM_DL_LH_Partitioned` | Lakehouse `LH_01` | `benchmark_partitioned` |
 | `dl_lakehouse_vorder` | `SM_DL_LH_VOrder` | Lakehouse `LH_01` | `benchmark_vorder` |
 | `dl_warehouse` | `SM_DL_WH` | Warehouse `WH_01` | `benchmark` |
-| `dl_lakehouse_frag` | `SM_DL_LH_Frag` | Lakehouse `LH_01` | `benchmark_frag` |
 | `dl_warehouse_frag` | `SM_DL_WH_Frag` | Warehouse `WH_01` | `benchmark_frag` |
+
+> _Provisioned but excluded from the benchmark_: `dl_lakehouse_frag` (`SM_DL_LH_Frag`, Lakehouse `LH_01`, schema `benchmark_frag`). Its Direct Lake refresh fails because the underlying Delta table has too many small Parquet files (no OPTIMIZE). The model is created for reproducibility but no DAX queries run against it.
 
 ---
 
@@ -70,7 +71,7 @@ fablab-direct-lake/
 - **Scale factor**: SF100 only (~100 GB)
 - **Queries**: Q1–Q5 (see `dax/`)
 - **Cache protocol**: warmup (1 unmeasured pass) + warm (3 measured repetitions)
-- **Total measured executions**: 90 (6 endpoints × 5 queries × 3 reps)
+- **Total measured executions**: 75 (5 endpoints × 5 queries × 3 reps)
 - **Capacity**: always active — no pause/resume
 
 ### Execution Order
@@ -127,7 +128,7 @@ Table name mapping (semantic model → Delta table):
 |---|---|---|
 | `run_id` | UUID | Unique execution identifier |
 | `timestamp` | datetime | Start time of the execution |
-| `endpoint` | string | One of the 6 endpoint IDs |
+| `endpoint` | string | One of the 5 benchmarked endpoint IDs |
 | `scale_factor` | string | `SF100` |
 | `query_id` | string | `q01`–`q05` |
 | `cache_mode` | string | Always `warm` (warmup pass is unmeasured) |
@@ -157,7 +158,7 @@ Two Fabric workspaces are involved: the **semantic models workspace** (`FabLab_D
 | `SM_DL_LH_PARTITIONED_ID` | **Yes** | Dataset GUID — `dl_lakehouse_partitioned` |
 | `SM_DL_LH_VORDER_ID` | **Yes** | Dataset GUID — `dl_lakehouse_vorder` |
 | `SM_DL_WH_ID` | **Yes** | Dataset GUID — `dl_warehouse` |
-| `SM_DL_LH_FRAG_ID` | **Yes** | Dataset GUID — `dl_lakehouse_frag` |
+| `SM_DL_LH_FRAG_ID` | **Yes** | Dataset GUID — `dl_lakehouse_frag` (provisioned but excluded from benchmark) |
 | `SM_DL_WH_FRAG_ID` | **Yes** | Dataset GUID — `dl_warehouse_frag` |
 
 `TENANT_ID` is **not needed** — authentication is handled entirely by `az account get-access-token` using the active `az login` session.
