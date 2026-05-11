@@ -2,9 +2,9 @@
 -- Query ID  : Q5
 -- TPC-DS ref: Q35 / Q86 (adapted) — DAX translation of q05_window_function.sql
 -- Description: Analytical / window-function query — ranks customers by total spend
---              within their birth country and globally, computes a running total per
---              country, and assigns a spend decile. Tests RANKX, SUMX and row-context
---              iteration over a moderate result set (years 2000–2002).
+--              within the top-spend result set by birth country and globally, computes
+--              a running total per country, and assigns a spend decile. Tests RANKX,
+--              SUMX and row-context iteration over a moderate result set (years 2000–2002).
 --
 -- SQL equivalent:
 --   WITH customer_spend AS (
@@ -22,17 +22,25 @@
 
 EVALUATE
 VAR __spend =
-    CALCULATETABLE(
-        SUMMARIZE(
-            'StoreSales',
-            'Customer'[c_customer_id],
-            'Customer'[c_first_name],
-            'Customer'[c_last_name],
-            'Customer'[c_birth_country],
-            "total_spend", SUM('StoreSales'[ss_net_paid])
+    TOPN(
+        200,
+        FILTER(
+            CALCULATETABLE(
+                SUMMARIZE(
+                    'StoreSales',
+                    'Customer'[c_customer_id],
+                    'Customer'[c_first_name],
+                    'Customer'[c_last_name],
+                    'Customer'[c_birth_country],
+                    "total_spend", SUM('StoreSales'[ss_net_paid])
+                ),
+                'DateDim'[d_year] >= 2000,
+                'DateDim'[d_year] <= 2002
+            ),
+            NOT ISBLANK('Customer'[c_customer_id])
         ),
-        'DateDim'[d_year] >= 2000,
-        'DateDim'[d_year] <= 2002
+        [total_spend], DESC,
+        'Customer'[c_customer_id], ASC
     )
 VAR __n = COUNTROWS(__spend)
 VAR __result =
@@ -44,10 +52,10 @@ VAR __result =
                 [total_spend],
                 ,
                 DESC,
-                Dense
+                Skip
             ),
         "overall_rank",
-            RANKX(__spend, [total_spend], , DESC, Dense),
+            RANKX(__spend, [total_spend], , DESC, Skip),
         "running_total",
             SUMX(
                 FILTER(
@@ -60,12 +68,12 @@ VAR __result =
         "spend_decile",
             CEILING(
                 DIVIDE(
-                    RANKX(__spend, [total_spend], , DESC, Dense),
+                    RANKX(__spend, [total_spend], , DESC, Skip),
                     __n
                 ) * 10,
                 1
             )
     )
 RETURN
-    TOPN(200, __result, [overall_rank], ASC)
+    __result
 ORDER BY [overall_rank] ASC
