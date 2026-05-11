@@ -4,7 +4,7 @@ Performance benchmark for **Microsoft Fabric Direct Lake** semantic models, usin
 
 ## What this benchmarks
 
-Six Direct Lake endpoints are tested:
+Six Direct Lake semantic models are provisioned, but **only five are benchmarked** — `dl_lakehouse_frag` is excluded because the Direct Lake refresh fails on the heavily fragmented Lakehouse table (no OPTIMIZE).
 
 | Endpoint | Source | Schema |
 |----------|--------|--------|
@@ -12,8 +12,9 @@ Six Direct Lake endpoints are tested:
 | `dl_lakehouse_partitioned` | Lakehouse `LH_01` | `benchmark_partitioned` — `PARTITION BY ss_sold_date_sk` |
 | `dl_lakehouse_vorder` | Lakehouse `LH_01` | `benchmark_vorder` — V-Order enabled at write time |
 | `dl_warehouse` | Warehouse `WH_01` | `benchmark` — standard configuration |
-| `dl_lakehouse_frag` | Lakehouse `LH_01` | `benchmark_frag` — fragmented `store_sales` (~28.8K files) |
-| `dl_warehouse_frag` | Warehouse `WH_01` | `benchmark_frag` — fragmented `store_sales` (~28.8K files) |
+| `dl_warehouse_frag` | Warehouse `WH_01` | `benchmark_frag` — fragmented `store_sales` (auto-compacted by WH) |
+
+> _Provisioned but excluded_: `dl_lakehouse_frag` (Lakehouse `LH_01`, schema `benchmark_frag` with ~28.8K Parquet files). The model is created so the scenario remains reproducible, but its refresh failure means it is not part of the benchmark matrix.
 
 Five TPC-DS-inspired DAX queries are run at **SF100 (~100 GB)** scale with a **warmup + warm** protocol:
 - **Warmup** — all queries run once unmeasured to prime the Direct Lake cache
@@ -79,7 +80,7 @@ Copy `.env.example` to `.env` and fill in the values.
 py benchmark/runner.py
 
 # Specific endpoints only
-py benchmark/runner.py --endpoints dl_lakehouse_frag dl_warehouse_frag
+py benchmark/runner.py --endpoints dl_warehouse dl_warehouse_frag
 
 # Dry run (no actual queries executed)
 py benchmark/runner.py --dry-run
