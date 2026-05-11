@@ -84,7 +84,7 @@ fablab-direct-lake/
 ## Key Design Decisions
 
 1. **DAX via Power BI REST API** — `POST /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/executeQueries`. Returns JSON response; row count extracted from `results[0].tables[0].rows`. No ODBC driver needed.
-2. **Direct Lake binding via TMDL** — each semantic model is defined in TMDL format (plain text), parametrized by `schemaName` and `entitySource` (lakehouse vs warehouse). Deployed via Fabric Items API (`az rest`).
+2. **Cross-workspace Direct Lake binding via TMDL** — semantic models are deployed to workspace `FabLab_Direct_Lake`, but bind to Lakehouse/Warehouse in workspace `FabLab_SQL_Endpoint`. The M expression in `model.tmdl` uses explicit artifact IDs: `Lakehouse.Contents("{FABRIC_LAKEHOUSE_ID}")` / `Warehouse.Contents("{FABRIC_WAREHOUSE_ID}")`. The `{DATASOURCE_FUNCTION}` placeholder is replaced at provision time by `setup_semantic_models.py`. Models deployed via Fabric Items API (`az rest`).
 3. **Authentication via Azure CLI** — `az account get-access-token --resource https://analysis.windows.net/powerbi/api`. Same pattern as `fablab-sql-endpoint`, different resource scope.
 4. **Warmup + warm protocol** — all queries run once unmeasured (warmup), then 3× measured (warm). Capacity always stays active; no pause/resume needed.
 5. **Secrets via environment variables only** — never hardcoded. See `.env.example`.
@@ -139,21 +139,24 @@ Table name mapping (semantic model → Delta table):
 
 ## Environment Variables
 
-| Variable | Description |
-|---|---|
-| `FABRIC_WORKSPACE_NAME` | Fabric workspace name |
-| `FABRIC_WORKSPACE_ID` | Workspace GUID |
-| `FABRIC_LAKEHOUSE_NAME` | Lakehouse item name |
-| `FABRIC_LAKEHOUSE_ID` | Lakehouse item GUID |
-| `FABRIC_WAREHOUSE_NAME` | Warehouse item name |
-| `FABRIC_WAREHOUSE_ID` | Warehouse item GUID |
-| `TENANT_ID` | Azure AD tenant ID |
-| `SM_DL_LH_DEFAULT_ID` | Dataset GUID — `dl_lakehouse_default` |
-| `SM_DL_LH_PARTITIONED_ID` | Dataset GUID — `dl_lakehouse_partitioned` |
-| `SM_DL_LH_VORDER_ID` | Dataset GUID — `dl_lakehouse_vorder` |
-| `SM_DL_WH_ID` | Dataset GUID — `dl_warehouse` |
-| `SM_DL_LH_FRAG_ID` | Dataset GUID — `dl_lakehouse_frag` |
-| `SM_DL_WH_FRAG_ID` | Dataset GUID — `dl_warehouse_frag` |
+Two Fabric workspaces are involved: the **semantic models workspace** (`FabLab_Direct_Lake`) and the **data workspace** (`FabLab_SQL_Endpoint`, already provisioned by `fablab-sql-endpoint`).
+
+| Variable | Used in code | Description |
+|---|---|---|
+| `SM_WORKSPACE_NAME` | No (reference) | Name of the SM workspace (`FabLab_Direct_Lake`) |
+| `SM_WORKSPACE_ID` | **Yes** | GUID of the SM workspace — used by `setup_semantic_models.py` and `config.yaml` (`powerbi_group_id`) |
+| `FABRIC_LAKEHOUSE_NAME` | No (reference) | Lakehouse item name (`LH_01`) |
+| `FABRIC_LAKEHOUSE_ID` | **Yes** | Lakehouse GUID — embedded into TMDL M expression: `Lakehouse.Contents("{id}")` for cross-workspace DL binding |
+| `FABRIC_WAREHOUSE_NAME` | No (reference) | Warehouse item name (`WH_01`) |
+| `FABRIC_WAREHOUSE_ID` | **Yes** | Warehouse GUID — embedded into TMDL M expression: `Warehouse.Contents("{id}")` for cross-workspace DL binding |
+| `SM_DL_LH_DEFAULT_ID` | **Yes** | Dataset GUID — `dl_lakehouse_default` |
+| `SM_DL_LH_PARTITIONED_ID` | **Yes** | Dataset GUID — `dl_lakehouse_partitioned` |
+| `SM_DL_LH_VORDER_ID` | **Yes** | Dataset GUID — `dl_lakehouse_vorder` |
+| `SM_DL_WH_ID` | **Yes** | Dataset GUID — `dl_warehouse` |
+| `SM_DL_LH_FRAG_ID` | **Yes** | Dataset GUID — `dl_lakehouse_frag` |
+| `SM_DL_WH_FRAG_ID` | **Yes** | Dataset GUID — `dl_warehouse_frag` |
+
+`TENANT_ID` is **not needed** — authentication is handled entirely by `az account get-access-token` using the active `az login` session.
 
 ---
 

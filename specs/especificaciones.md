@@ -23,7 +23,7 @@ El resultado del proyecto será un conjunto de métricas objetivas (latencias, f
 Este proyecto es el **complemento de Direct Lake** del benchmark `fablab-sql-endpoint`. Comparte:
 - El mismo dataset TPC-DS SF100 ya ingestado en OneLake
 - Los mismos seis escenarios (mismos schemas en Lakehouse y Warehouse)
-- La misma lógica de ejecución (cold/warm, pausa/reanudación de capacidad)
+- Una lógica similar de ejecución.
 - La misma estructura de resultados (CSV + JSON)
 
 Las diferencias clave son el **motor de consulta** y el **protocolo de ejecución**:
@@ -60,14 +60,15 @@ Las diferencias clave son el **motor de consulta** y el **protocolo de ejecució
 
 ## 4. Entornos de Fabric
 
-| Recurso | Nombre | Tipo |
-|---|---|---|
-| Workspace | `FabLab_SQL_Endpoint` (configurable) | Fabric Workspace |
-| Lakehouse | `LH_01` (configurable) | Fabric Lakehouse |
-| Warehouse | `WH_01` (configurable) | Fabric Warehouse |
-| Capacidad | `fablab` — F64, West Europe (siempre activa durante el benchmark) | Fabric Capacity |
+| Recurso | Workspace | Nombre | Tipo |
+|---|---|---|---|
+| Workspace de modelos semánticos | — | `FabLab_Direct_Lake` (configurable) | Fabric Workspace |
+| Workspace de datos | — | `FabLab_SQL_Endpoint` (configurable) | Fabric Workspace |
+| Lakehouse | `FabLab_SQL_Endpoint` | `LH_01` (configurable) | Fabric Lakehouse |
+| Warehouse | `FabLab_SQL_Endpoint` | `WH_01` (configurable) | Fabric Warehouse |
+| Capacidad | — | F64 de pruebas, West Europe (siempre activa durante el benchmark) | Fabric Capacity |
 
-Los modelos semánticos se crearán en el mismo workspace que contiene el Lakehouse y el Warehouse existentes.
+Los modelos semánticos se crean en el workspace `FabLab_Direct_Lake`, pero bindan directamente al Lakehouse y al Warehouse del workspace `FabLab_SQL_Endpoint` mediante sus GUIDs de artefacto (cross-workspace Direct Lake binding). El script de aprovisionamiento construye la expresión M de cada partición con `Lakehouse.Contents("{LAKEHOUSE_ID}")` / `Warehouse.Contents("{WAREHOUSE_ID}")` explícito.
 
 ---
 
@@ -281,15 +282,26 @@ fablab-direct-lake/
 
 ## 12. Variables de entorno
 
+### Workspace de modelos semánticos
+
 | Variable | Descripción |
 |---|---|
-| `FABRIC_WORKSPACE_NAME` | Nombre del workspace en Fabric |
-| `FABRIC_WORKSPACE_ID` | GUID del workspace |
-| `FABRIC_LAKEHOUSE_NAME` | Nombre del Lakehouse |
-| `FABRIC_LAKEHOUSE_ID` | GUID del Lakehouse (para binding Direct Lake) |
-| `FABRIC_WAREHOUSE_NAME` | Nombre del Warehouse |
-| `FABRIC_WAREHOUSE_ID` | GUID del Warehouse (para binding Direct Lake) |
-| `TENANT_ID` | ID del tenant de Azure AD |
+| `SM_WORKSPACE_NAME` | Nombre del workspace donde se despliegan los modelos semánticos (`FabLab_Direct_Lake`) |
+| `SM_WORKSPACE_ID` | GUID del workspace de modelos semánticos — usado por el script de aprovisionamiento y por el runner para `executeQueries` |
+
+### Workspace de datos (Lakehouse + Warehouse)
+
+| Variable | Descripción |
+|---|---|
+| `FABRIC_LAKEHOUSE_NAME` | Nombre del Lakehouse (referencia; no usado en código) |
+| `FABRIC_LAKEHOUSE_ID` | GUID del Lakehouse — incrustado en la expresión M del TMDL para binding cross-workspace (`Lakehouse.Contents("{id}")`) |
+| `FABRIC_WAREHOUSE_NAME` | Nombre del Warehouse (referencia; no usado en código) |
+| `FABRIC_WAREHOUSE_ID` | GUID del Warehouse — incrustado en la expresión M del TMDL para binding cross-workspace (`Warehouse.Contents("{id}")`) |
+
+### Modelos semánticos (se obtienen ejecutando `provision/setup_semantic_models.py`)
+
+| Variable | Descripción |
+|---|---|
 | `SM_DL_LH_DEFAULT_ID` | Dataset GUID — `dl_lakehouse_default` |
 | `SM_DL_LH_PARTITIONED_ID` | Dataset GUID — `dl_lakehouse_partitioned` |
 | `SM_DL_LH_VORDER_ID` | Dataset GUID — `dl_lakehouse_vorder` |
