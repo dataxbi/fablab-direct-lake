@@ -1,0 +1,46 @@
+// tables/HouseholdDemographics.tmdl
+// TPC-DS household_demographics dimension table — 5 columns, Direct Lake partition.
+
+table HouseholdDemographics
+	lineageTag: 18000000-0000-0000-0000-000000000000
+
+	column hd_demo_sk
+		dataType: int64
+		lineageTag: 18000001-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: hd_demo_sk
+
+	column hd_income_band_sk
+		dataType: int64
+		isNullable
+		lineageTag: 18000002-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: hd_income_band_sk
+
+	column hd_buy_potential
+		dataType: string
+		isNullable
+		lineageTag: 18000003-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: hd_buy_potential
+
+	column hd_dep_count
+		dataType: int64
+		isNullable
+		lineageTag: 18000004-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: hd_dep_count
+
+	column hd_vehicle_count
+		dataType: int64
+		isNullable
+		lineageTag: 18000005-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: hd_vehicle_count
+
+	partition HouseholdDemographics = entity
+		mode: directLake
+		source
+			entityName: household_demographics
+			schemaName: {SCHEMA_NAME}
+			expressionSource: DatabaseQuery

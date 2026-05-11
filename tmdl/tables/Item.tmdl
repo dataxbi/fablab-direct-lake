@@ -1,0 +1,164 @@
+// tables/Item.tmdl
+// TPC-DS item dimension table — 22 columns, Direct Lake partition.
+
+table Item
+	lineageTag: c3000000-0000-0000-0000-000000000000
+
+	column i_item_sk
+		dataType: int64
+		lineageTag: c3000001-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_item_sk
+
+	column i_item_id
+		dataType: string
+		lineageTag: c3000002-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_item_id
+
+	column i_rec_start_date
+		dataType: string
+		isNullable
+		lineageTag: c3000003-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_rec_start_date
+
+	column i_rec_end_date
+		dataType: string
+		isNullable
+		lineageTag: c3000004-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_rec_end_date
+
+	column i_item_desc
+		dataType: string
+		isNullable
+		lineageTag: c3000005-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_item_desc
+
+	column i_current_price
+		dataType: decimal
+		isNullable
+		lineageTag: c3000006-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_current_price
+
+	column i_wholesale_cost
+		dataType: decimal
+		isNullable
+		lineageTag: c3000007-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_wholesale_cost
+
+	column i_brand_id
+		dataType: int64
+		isNullable
+		lineageTag: c3000008-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_brand_id
+
+	column i_brand
+		dataType: string
+		isNullable
+		lineageTag: c3000009-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_brand
+
+	column i_class_id
+		dataType: int64
+		isNullable
+		lineageTag: c300000a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_class_id
+
+	column i_class
+		dataType: string
+		isNullable
+		lineageTag: c300000b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_class
+
+	column i_category_id
+		dataType: int64
+		isNullable
+		lineageTag: c300000c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_category_id
+
+	column i_category
+		dataType: string
+		isNullable
+		lineageTag: c300000d-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_category
+
+	column i_manufact_id
+		dataType: int64
+		isNullable
+		lineageTag: c300000e-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_manufact_id
+
+	column i_manufact
+		dataType: string
+		isNullable
+		lineageTag: c300000f-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_manufact
+
+	column i_size
+		dataType: string
+		isNullable
+		lineageTag: c3000010-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_size
+
+	column i_formulation
+		dataType: string
+		isNullable
+		lineageTag: c3000011-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_formulation
+
+	column i_color
+		dataType: string
+		isNullable
+		lineageTag: c3000012-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_color
+
+	column i_units
+		dataType: string
+		isNullable
+		lineageTag: c3000013-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_units
+
+	column i_container
+		dataType: string
+		isNullable
+		lineageTag: c3000014-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_container
+
+	column i_manager_id
+		dataType: int64
+		isNullable
+		lineageTag: c3000015-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_manager_id
+
+	column i_product_name
+		dataType: string
+		isNullable
+		lineageTag: c3000016-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: i_product_name
+
+	partition Item = entity
+		mode: directLake
+		source
+			entityName: item
+			schemaName: {SCHEMA_NAME}
+			expressionSource: DatabaseQuery

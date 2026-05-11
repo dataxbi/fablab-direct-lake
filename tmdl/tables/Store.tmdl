@@ -1,0 +1,213 @@
+// tables/Store.tmdl
+// TPC-DS store dimension table — 29 columns, Direct Lake partition.
+
+table Store
+	lineageTag: d4000000-0000-0000-0000-000000000000
+
+	column s_store_sk
+		dataType: int64
+		lineageTag: d4000001-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_store_sk
+
+	column s_store_id
+		dataType: string
+		lineageTag: d4000002-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_store_id
+
+	column s_rec_start_date
+		dataType: string
+		isNullable
+		lineageTag: d4000003-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_rec_start_date
+
+	column s_rec_end_date
+		dataType: string
+		isNullable
+		lineageTag: d4000004-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_rec_end_date
+
+	column s_closed_date_sk
+		dataType: int64
+		isNullable
+		lineageTag: d4000005-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_closed_date_sk
+
+	column s_store_name
+		dataType: string
+		isNullable
+		lineageTag: d4000006-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_store_name
+
+	column s_number_employees
+		dataType: int64
+		isNullable
+		lineageTag: d4000007-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_number_employees
+
+	column s_floor_space
+		dataType: int64
+		isNullable
+		lineageTag: d4000008-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_floor_space
+
+	column s_hours
+		dataType: string
+		isNullable
+		lineageTag: d4000009-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_hours
+
+	column s_manager
+		dataType: string
+		isNullable
+		lineageTag: d400000a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_manager
+
+	column s_market_id
+		dataType: int64
+		isNullable
+		lineageTag: d400000b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_market_id
+
+	column s_geography_class
+		dataType: string
+		isNullable
+		lineageTag: d400000c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_geography_class
+
+	column s_market_desc
+		dataType: string
+		isNullable
+		lineageTag: d400000d-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_market_desc
+
+	column s_market_manager
+		dataType: string
+		isNullable
+		lineageTag: d400000e-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_market_manager
+
+	column s_division_id
+		dataType: int64
+		isNullable
+		lineageTag: d400000f-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_division_id
+
+	column s_division_name
+		dataType: string
+		isNullable
+		lineageTag: d4000010-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_division_name
+
+	column s_company_id
+		dataType: int64
+		isNullable
+		lineageTag: d4000011-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_company_id
+
+	column s_company_name
+		dataType: string
+		isNullable
+		lineageTag: d4000012-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_company_name
+
+	column s_street_number
+		dataType: string
+		isNullable
+		lineageTag: d4000013-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_street_number
+
+	column s_street_name
+		dataType: string
+		isNullable
+		lineageTag: d4000014-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_street_name
+
+	column s_street_type
+		dataType: string
+		isNullable
+		lineageTag: d4000015-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_street_type
+
+	column s_suite_number
+		dataType: string
+		isNullable
+		lineageTag: d4000016-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_suite_number
+
+	column s_city
+		dataType: string
+		isNullable
+		lineageTag: d4000017-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_city
+
+	column s_county
+		dataType: string
+		isNullable
+		lineageTag: d4000018-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_county
+
+	column s_state
+		dataType: string
+		isNullable
+		lineageTag: d4000019-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_state
+
+	column s_zip
+		dataType: string
+		isNullable
+		lineageTag: d400001a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_zip
+
+	column s_country
+		dataType: string
+		isNullable
+		lineageTag: d400001b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_country
+
+	column s_gmt_offset
+		dataType: decimal
+		isNullable
+		lineageTag: d400001c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_gmt_offset
+
+	column s_tax_precentage
+		dataType: decimal
+		isNullable
+		lineageTag: d400001d-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: s_tax_precentage
+
+	partition Store = entity
+		mode: directLake
+		source
+			entityName: store
+			schemaName: {SCHEMA_NAME}
+			expressionSource: DatabaseQuery

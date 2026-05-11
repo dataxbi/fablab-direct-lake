@@ -1,0 +1,171 @@
+// tables/StoreSales.tmdl
+// TPC-DS store_sales fact table — 23 columns, Direct Lake partition.
+
+table StoreSales
+	lineageTag: a1000000-0000-0000-0000-000000000000
+
+	column ss_sold_date_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000001-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_sold_date_sk
+
+	column ss_sold_time_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000002-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_sold_time_sk
+
+	column ss_item_sk
+		dataType: int64
+		lineageTag: a1000003-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_item_sk
+
+	column ss_customer_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000004-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_customer_sk
+
+	column ss_cdemo_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000005-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_cdemo_sk
+
+	column ss_hdemo_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000006-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_hdemo_sk
+
+	column ss_addr_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000007-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_addr_sk
+
+	column ss_store_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000008-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_store_sk
+
+	column ss_promo_sk
+		dataType: int64
+		isNullable
+		lineageTag: a1000009-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_promo_sk
+
+	column ss_ticket_number
+		dataType: int64
+		lineageTag: a100000a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_ticket_number
+
+	column ss_quantity
+		dataType: int64
+		isNullable
+		lineageTag: a100000b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_quantity
+
+	column ss_wholesale_cost
+		dataType: decimal
+		isNullable
+		lineageTag: a100000c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_wholesale_cost
+
+	column ss_list_price
+		dataType: decimal
+		isNullable
+		lineageTag: a100000d-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_list_price
+
+	column ss_sales_price
+		dataType: decimal
+		isNullable
+		lineageTag: a100000e-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_sales_price
+
+	column ss_ext_discount_amt
+		dataType: decimal
+		isNullable
+		lineageTag: a100000f-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_ext_discount_amt
+
+	column ss_ext_sales_price
+		dataType: decimal
+		isNullable
+		lineageTag: a1000010-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_ext_sales_price
+
+	column ss_ext_wholesale_cost
+		dataType: decimal
+		isNullable
+		lineageTag: a1000011-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_ext_wholesale_cost
+
+	column ss_ext_list_price
+		dataType: decimal
+		isNullable
+		lineageTag: a1000012-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_ext_list_price
+
+	column ss_ext_tax
+		dataType: decimal
+		isNullable
+		lineageTag: a1000013-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_ext_tax
+
+	column ss_coupon_amt
+		dataType: decimal
+		isNullable
+		lineageTag: a1000014-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_coupon_amt
+
+	column ss_net_paid
+		dataType: decimal
+		isNullable
+		lineageTag: a1000015-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_net_paid
+
+	column ss_net_paid_inc_tax
+		dataType: decimal
+		isNullable
+		lineageTag: a1000016-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_net_paid_inc_tax
+
+	column ss_net_profit
+		dataType: decimal
+		isNullable
+		lineageTag: a1000017-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: ss_net_profit
+
+	partition StoreSales = entity
+		mode: directLake
+		source
+			entityName: store_sales
+			schemaName: {SCHEMA_NAME}
+			expressionSource: DatabaseQuery

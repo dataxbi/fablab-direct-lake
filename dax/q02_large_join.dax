@@ -1,0 +1,37 @@
+-- dax/q02_large_join.dax
+-- Query ID  : Q2
+-- TPC-DS ref: Q19 (adapted) — DAX translation of q02_large_join.sql
+-- Description: Large star-schema join — total sales by item brand and store state,
+--              joining the fact table with four dimension tables. Tests SUMMARIZECOLUMNS
+--              with multi-table group-by columns, category and year filters, and a TOPN.
+--
+-- SQL equivalent:
+--   SELECT i_brand_id, i_brand, i_manufact_id, i_manufact, s_state, d_year,
+--          COUNT(*) AS num_sales,
+--          SUM(ss_ext_sales_price) AS total_ext_sales_price,
+--          SUM(ss_net_paid) AS total_net_paid
+--   FROM store_sales JOIN date_dim ON ... JOIN item ON ... JOIN store ON ... JOIN customer ON ...
+--   WHERE d_year = 2002 AND i_category IN ('Books','Electronics','Sports')
+--   GROUP BY i_brand_id, i_brand, i_manufact_id, i_manufact, s_state, d_year
+--   ORDER BY total_net_paid DESC, i_brand
+--   FETCH NEXT 100 ROWS ONLY
+
+EVALUATE
+TOPN(
+    100,
+    SUMMARIZECOLUMNS(
+        'Item'[i_brand_id],
+        'Item'[i_brand],
+        'Item'[i_manufact_id],
+        'Item'[i_manufact],
+        'Store'[s_state],
+        'DateDim'[d_year],
+        FILTER( ALL('DateDim'), 'DateDim'[d_year] = 2002 ),
+        FILTER( ALL('Item'), 'Item'[i_category] IN { "Books", "Electronics", "Sports" } ),
+        "num_sales",               COUNTROWS('StoreSales'),
+        "total_ext_sales_price",   SUM('StoreSales'[ss_ext_sales_price]),
+        "total_net_paid",          SUM('StoreSales'[ss_net_paid])
+    ),
+    [total_net_paid], DESC
+)
+ORDER BY [total_net_paid] DESC, 'Item'[i_brand] ASC

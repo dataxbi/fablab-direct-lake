@@ -1,0 +1,34 @@
+-- dax/q01_simple_agg.dax
+-- Query ID  : Q1
+-- TPC-DS ref: Q29 (simplified) — DAX translation of q01_simple_agg.sql
+-- Description: Simple aggregation — total sales amount and transaction count
+--              grouped by store and calendar month. Tests SUMMARIZECOLUMNS on
+--              the fact table with two dimension joins and a year filter.
+--
+-- SQL equivalent:
+--   SELECT s_store_name, s_state, d_year, d_moy,
+--          COUNT(*) AS num_transactions,
+--          SUM(ss_net_paid) AS total_net_paid,
+--          SUM(ss_net_profit) AS total_net_profit,
+--          AVG(ss_net_paid) AS avg_net_paid
+--   FROM store_sales JOIN date_dim ON ... JOIN store ON ...
+--   WHERE d_year = 2001
+--   GROUP BY s_store_name, s_state, d_year, d_moy
+--   ORDER BY d_year, d_moy, total_net_paid DESC
+
+EVALUATE
+SUMMARIZECOLUMNS(
+    'Store'[s_store_name],
+    'Store'[s_state],
+    'DateDim'[d_year],
+    'DateDim'[d_moy],
+    FILTER( ALL('DateDim'), 'DateDim'[d_year] = 2001 ),
+    "num_transactions",  COUNTROWS('StoreSales'),
+    "total_net_paid",    SUM('StoreSales'[ss_net_paid]),
+    "total_net_profit",  SUM('StoreSales'[ss_net_profit]),
+    "avg_net_paid",      AVERAGEX('StoreSales', 'StoreSales'[ss_net_paid])
+)
+ORDER BY
+    'DateDim'[d_year]    ASC,
+    'DateDim'[d_moy]     ASC,
+    [total_net_paid]     DESC

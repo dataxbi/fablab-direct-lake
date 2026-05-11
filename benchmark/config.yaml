@@ -1,0 +1,61 @@
+# benchmark/config.yaml
+# Test matrix for the TPC-DS Direct Lake semantic model benchmark.
+# All fields are used by benchmark/runner.py.
+
+# Fabric capacity (required for cold-cache pause/resume)
+capacity:
+  subscription_id: "${AZURE_SUBSCRIPTION_ID}"
+  resource_group:  "${AZURE_RESOURCE_GROUP}"
+  capacity_name:   "${FABRIC_CAPACITY_NAME}"
+  pause_timeout_sec:  600   # 10 minutes
+  resume_timeout_sec: 600
+
+# Power BI group ID (= Fabric workspace ID) used in the executeQueries REST endpoint
+powerbi_group_id: "${FABRIC_WORKSPACE_ID}"
+
+# Direct Lake semantic model endpoints (dataset_id set after provisioning)
+endpoints:
+  dl_lakehouse_default:
+    dataset_id:  "${SM_DL_LH_DEFAULT_ID}"
+    description: "Direct Lake → Lakehouse — no partition, no V-order (benchmark_default)"
+
+  dl_lakehouse_partitioned:
+    dataset_id:  "${SM_DL_LH_PARTITIONED_ID}"
+    description: "Direct Lake → Lakehouse — PARTITION BY ss_sold_date_sk (benchmark_partitioned)"
+
+  dl_lakehouse_vorder:
+    dataset_id:  "${SM_DL_LH_VORDER_ID}"
+    description: "Direct Lake → Lakehouse — V-Order write optimisation (benchmark_vorder)"
+
+  dl_warehouse:
+    dataset_id:  "${SM_DL_WH_ID}"
+    description: "Direct Lake → Warehouse — standard configuration (benchmark)"
+
+  dl_lakehouse_frag:
+    dataset_id:  "${SM_DL_LH_FRAG_ID}"
+    description: "Direct Lake → Lakehouse — fragmented store_sales (benchmark_frag)"
+
+  dl_warehouse_frag:
+    dataset_id:  "${SM_DL_WH_FRAG_ID}"
+    description: "Direct Lake → Warehouse — fragmented store_sales (benchmark_frag)"
+
+# Scale factors to test (must match ingested data)
+scale_factors:
+  - SF100
+
+# DAX query files (relative to project root)
+queries:
+  q01: dax/q01_simple_agg.dax
+  q02: dax/q02_large_join.dax
+  q03: dax/q03_top_n_selective.dax
+  q04: dax/q04_complex_tpcds.dax
+  q05: dax/q05_window_function.dax
+
+# Warm repetitions per query per endpoint (cold is always 1)
+warm_repetitions: 3
+
+# DAX query timeout in seconds (per execution)
+query_timeout_sec: 600
+
+# Output directory for results
+results_dir: results

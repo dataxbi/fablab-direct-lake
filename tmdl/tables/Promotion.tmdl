@@ -1,0 +1,143 @@
+// tables/Promotion.tmdl
+// TPC-DS promotion dimension table — 19 columns, Direct Lake partition.
+
+table Promotion
+	lineageTag: 07000000-0000-0000-0000-000000000000
+
+	column p_promo_sk
+		dataType: int64
+		lineageTag: 07000001-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_promo_sk
+
+	column p_promo_id
+		dataType: string
+		lineageTag: 07000002-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_promo_id
+
+	column p_start_date_sk
+		dataType: int64
+		isNullable
+		lineageTag: 07000003-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_start_date_sk
+
+	column p_end_date_sk
+		dataType: int64
+		isNullable
+		lineageTag: 07000004-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_end_date_sk
+
+	column p_item_sk
+		dataType: int64
+		isNullable
+		lineageTag: 07000005-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_item_sk
+
+	column p_cost
+		dataType: decimal
+		isNullable
+		lineageTag: 07000006-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_cost
+
+	column p_response_tgt
+		dataType: int64
+		isNullable
+		lineageTag: 07000007-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_response_tgt
+
+	column p_promo_name
+		dataType: string
+		isNullable
+		lineageTag: 07000008-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_promo_name
+
+	column p_channel_dmail
+		dataType: string
+		isNullable
+		lineageTag: 07000009-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_dmail
+
+	column p_channel_email
+		dataType: string
+		isNullable
+		lineageTag: 0700000a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_email
+
+	column p_channel_catalog
+		dataType: string
+		isNullable
+		lineageTag: 0700000b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_catalog
+
+	column p_channel_tv
+		dataType: string
+		isNullable
+		lineageTag: 0700000c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_tv
+
+	column p_channel_radio
+		dataType: string
+		isNullable
+		lineageTag: 0700000d-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_radio
+
+	column p_channel_press
+		dataType: string
+		isNullable
+		lineageTag: 0700000e-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_press
+
+	column p_channel_event
+		dataType: string
+		isNullable
+		lineageTag: 0700000f-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_event
+
+	column p_channel_demo
+		dataType: string
+		isNullable
+		lineageTag: 07000010-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_demo
+
+	column p_channel_details
+		dataType: string
+		isNullable
+		lineageTag: 07000011-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_channel_details
+
+	column p_purpose
+		dataType: string
+		isNullable
+		lineageTag: 07000012-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_purpose
+
+	column p_discount_active
+		dataType: string
+		isNullable
+		lineageTag: 07000013-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: p_discount_active
+
+	partition Promotion = entity
+		mode: directLake
+		source
+			entityName: promotion
+			schemaName: {SCHEMA_NAME}
+			expressionSource: DatabaseQuery

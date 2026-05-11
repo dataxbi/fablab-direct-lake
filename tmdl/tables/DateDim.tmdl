@@ -1,0 +1,206 @@
+// tables/DateDim.tmdl
+// TPC-DS date_dim dimension table — 27 columns, Direct Lake partition.
+
+table DateDim
+	lineageTag: b2000000-0000-0000-0000-000000000000
+
+	column d_date_sk
+		dataType: int64
+		lineageTag: b2000001-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_date_sk
+
+	column d_date_id
+		dataType: string
+		lineageTag: b2000002-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_date_id
+
+	column d_date
+		dataType: string
+		isNullable
+		lineageTag: b2000003-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_date
+
+	column d_month_seq
+		dataType: int64
+		isNullable
+		lineageTag: b2000004-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_month_seq
+
+	column d_week_seq
+		dataType: int64
+		isNullable
+		lineageTag: b2000005-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_week_seq
+
+	column d_quarter_seq
+		dataType: int64
+		isNullable
+		lineageTag: b2000006-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_quarter_seq
+
+	column d_year
+		dataType: int64
+		isNullable
+		lineageTag: b2000007-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_year
+
+	column d_dow
+		dataType: int64
+		isNullable
+		lineageTag: b2000008-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_dow
+
+	column d_moy
+		dataType: int64
+		isNullable
+		lineageTag: b2000009-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_moy
+
+	column d_dom
+		dataType: int64
+		isNullable
+		lineageTag: b200000a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_dom
+
+	column d_qoy
+		dataType: int64
+		isNullable
+		lineageTag: b200000b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_qoy
+
+	column d_fy_year
+		dataType: int64
+		isNullable
+		lineageTag: b200000c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_fy_year
+
+	column d_fy_quarter_seq
+		dataType: int64
+		isNullable
+		lineageTag: b200000d-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_fy_quarter_seq
+
+	column d_fy_week_seq
+		dataType: int64
+		isNullable
+		lineageTag: b200000e-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_fy_week_seq
+
+	column d_day_name
+		dataType: string
+		isNullable
+		lineageTag: b200000f-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_day_name
+
+	column d_quarter_name
+		dataType: string
+		isNullable
+		lineageTag: b2000010-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_quarter_name
+
+	column d_holiday
+		dataType: string
+		isNullable
+		lineageTag: b2000011-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_holiday
+
+	column d_weekend
+		dataType: string
+		isNullable
+		lineageTag: b2000012-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_weekend
+
+	column d_following_holiday
+		dataType: string
+		isNullable
+		lineageTag: b2000013-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_following_holiday
+
+	column d_first_dom
+		dataType: int64
+		isNullable
+		lineageTag: b2000014-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_first_dom
+
+	column d_last_dom
+		dataType: int64
+		isNullable
+		lineageTag: b2000015-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_last_dom
+
+	column d_same_day_ly
+		dataType: int64
+		isNullable
+		lineageTag: b2000016-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_same_day_ly
+
+	column d_same_day_lq
+		dataType: int64
+		isNullable
+		lineageTag: b2000017-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_same_day_lq
+
+	column d_current_day
+		dataType: string
+		isNullable
+		lineageTag: b2000018-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_current_day
+
+	column d_current_week
+		dataType: string
+		isNullable
+		lineageTag: b2000019-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_current_week
+
+	column d_current_month
+		dataType: string
+		isNullable
+		lineageTag: b200001a-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_current_month
+
+	column d_current_quarter
+		dataType: string
+		isNullable
+		lineageTag: b200001b-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_current_quarter
+
+	column d_current_year
+		dataType: string
+		isNullable
+		lineageTag: b200001c-0000-0000-0000-000000000000
+		summarizeBy: none
+		sourceColumn: d_current_year
+
+	partition DateDim = entity
+		mode: directLake
+		source
+			entityName: date_dim
+			schemaName: {SCHEMA_NAME}
+			expressionSource: DatabaseQuery

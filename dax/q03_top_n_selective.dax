@@ -1,0 +1,35 @@
+-- dax/q03_top_n_selective.dax
+-- Query ID  : Q3
+-- TPC-DS ref: Q6 / Q42 (adapted) — DAX translation of q03_top_n_selective.sql
+-- Description: Top N with selective filters — top 10 items by net revenue within
+--              the Electronics category for Q4 2001. Tests predicate selectivity
+--              and TOPN pruning on a filtered SUMMARIZECOLUMNS.
+--
+-- SQL equivalent:
+--   SELECT i_item_id, i_item_desc, i_category, i_class,
+--          SUM(ss_ext_sales_price) AS revenue,
+--          SUM(ss_net_paid) AS net_paid,
+--          COUNT(*) AS num_transactions
+--   FROM store_sales JOIN date_dim ON ... JOIN item ON ...
+--   WHERE i_category = 'Electronics' AND d_year = 2001 AND d_qoy = 4
+--   GROUP BY i_item_id, i_item_desc, i_category, i_class
+--   ORDER BY revenue DESC
+--   FETCH NEXT 10 ROWS ONLY
+
+EVALUATE
+TOPN(
+    10,
+    SUMMARIZECOLUMNS(
+        'Item'[i_item_id],
+        'Item'[i_item_desc],
+        'Item'[i_category],
+        'Item'[i_class],
+        FILTER( ALL('Item'),    'Item'[i_category] = "Electronics" ),
+        FILTER( ALL('DateDim'), 'DateDim'[d_year] = 2001 && 'DateDim'[d_qoy] = 4 ),
+        "revenue",          SUM('StoreSales'[ss_ext_sales_price]),
+        "net_paid",         SUM('StoreSales'[ss_net_paid]),
+        "num_transactions", COUNTROWS('StoreSales')
+    ),
+    [revenue], DESC
+)
+ORDER BY [revenue] DESC

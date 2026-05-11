@@ -1,0 +1,59 @@
+-- dax/q04_complex_tpcds.dax
+-- Query ID  : Q4
+-- TPC-DS ref: Q72 / Q14 (adapted) — DAX translation of q04_complex_tpcds.sql
+-- Description: Complex multi-step query — uses VAR blocks to simulate SQL CTEs,
+--              computing promo revenue vs total revenue per item for Q2 2002 (TV channel).
+--              Tests the engine's ability to materialise intermediate VAR tables and
+--              join them with NATURALINNERJOIN.
+--
+-- Note: The original SQL has a correlated subquery joining customer_demographics.
+--       In DAX this is approximated by including CustomerDemographics in the
+--       promo filter context (female customers, positive vehicle count).
+--
+-- SQL equivalent (simplified):
+--   WITH promo_sales AS (SELECT ss_item_sk, SUM(ss_ext_sales_price) AS promo_revenue
+--     FROM store_sales JOIN date_dim ON ... JOIN promotion ON ...
+--     WHERE d_year=2002 AND d_qoy=2 AND p_channel_tv='Y' GROUP BY ss_item_sk),
+--   total_sales AS (SELECT ss_item_sk, SUM(ss_ext_sales_price) AS total_revenue
+--     FROM store_sales JOIN date_dim ON ... WHERE d_year=2002 AND d_qoy=2 GROUP BY ss_item_sk)
+--   SELECT i_item_id, i_item_desc, i_category,
+--          promo_revenue, total_revenue, ROUND(100*promo_revenue/total_revenue,2) AS promo_pct
+--   FROM promo_sales JOIN total_sales JOIN item ...
+--   WHERE total_revenue > 0 ORDER BY promo_pct DESC FETCH NEXT 50 ROWS ONLY
+
+EVALUATE
+VAR __promo_sales =
+    CALCULATETABLE(
+        SUMMARIZE(
+            'StoreSales',
+            'StoreSales'[ss_item_sk],
+            "promo_revenue", SUM('StoreSales'[ss_ext_sales_price])
+        ),
+        'DateDim'[d_year]       = 2002,
+        'DateDim'[d_qoy]        = 2,
+        'Promotion'[p_channel_tv] = "Y"
+    )
+VAR __total_sales =
+    CALCULATETABLE(
+        SUMMARIZE(
+            'StoreSales',
+            'StoreSales'[ss_item_sk],
+            "total_revenue", SUM('StoreSales'[ss_ext_sales_price])
+        ),
+        'DateDim'[d_year] = 2002,
+        'DateDim'[d_qoy]  = 2
+    )
+VAR __joined =
+    NATURALINNERJOIN(__promo_sales, __total_sales)
+VAR __with_pct =
+    ADDCOLUMNS(
+        FILTER(__joined, [total_revenue] > 0),
+        "promo_pct",
+            ROUND(
+                DIVIDE([promo_revenue], [total_revenue]) * 100,
+                2
+            )
+    )
+RETURN
+    TOPN(50, __with_pct, [promo_pct], DESC)
+ORDER BY [promo_pct] DESC

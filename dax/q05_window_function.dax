@@ -1,0 +1,71 @@
+-- dax/q05_window_function.dax
+-- Query ID  : Q5
+-- TPC-DS ref: Q35 / Q86 (adapted) — DAX translation of q05_window_function.sql
+-- Description: Analytical / window-function query — ranks customers by total spend
+--              within their birth country and globally, computes a running total per
+--              country, and assigns a spend decile. Tests RANKX, SUMX and row-context
+--              iteration over a moderate result set (years 2000–2002).
+--
+-- SQL equivalent:
+--   WITH customer_spend AS (
+--     SELECT c_customer_id, c_first_name, c_last_name, c_birth_country,
+--            SUM(ss_net_paid) AS total_spend
+--     FROM store_sales JOIN customer ON ... JOIN date_dim ON ...
+--     WHERE d_year BETWEEN 2000 AND 2002 GROUP BY ...)
+--   SELECT ...,
+--     RANK() OVER (PARTITION BY c_birth_country ORDER BY total_spend DESC) AS country_rank,
+--     ROW_NUMBER() OVER (ORDER BY total_spend DESC) AS overall_rank,
+--     SUM(total_spend) OVER (PARTITION BY c_birth_country ORDER BY total_spend DESC
+--       ROWS UNBOUNDED PRECEDING) AS running_total,
+--     NTILE(10) OVER (ORDER BY total_spend DESC) AS spend_decile
+--   FROM customer_spend ORDER BY overall_rank FETCH NEXT 200 ROWS ONLY
+
+EVALUATE
+VAR __spend =
+    CALCULATETABLE(
+        SUMMARIZE(
+            'StoreSales',
+            'Customer'[c_customer_id],
+            'Customer'[c_first_name],
+            'Customer'[c_last_name],
+            'Customer'[c_birth_country],
+            "total_spend", SUM('StoreSales'[ss_net_paid])
+        ),
+        'DateDim'[d_year] >= 2000,
+        'DateDim'[d_year] <= 2002
+    )
+VAR __n = COUNTROWS(__spend)
+VAR __result =
+    ADDCOLUMNS(
+        __spend,
+        "country_rank",
+            RANKX(
+                FILTER(__spend, [c_birth_country] = EARLIER([c_birth_country])),
+                [total_spend],
+                ,
+                DESC,
+                Dense
+            ),
+        "overall_rank",
+            RANKX(__spend, [total_spend], , DESC, Dense),
+        "running_total",
+            SUMX(
+                FILTER(
+                    __spend,
+                    [c_birth_country] = EARLIER([c_birth_country])
+                    && [total_spend]   >= EARLIER([total_spend])
+                ),
+                [total_spend]
+            ),
+        "spend_decile",
+            CEILING(
+                DIVIDE(
+                    RANKX(__spend, [total_spend], , DESC, Dense),
+                    __n
+                ) * 10,
+                1
+            )
+    )
+RETURN
+    TOPN(200, __result, [overall_rank], ASC)
+ORDER BY [overall_rank] ASC
