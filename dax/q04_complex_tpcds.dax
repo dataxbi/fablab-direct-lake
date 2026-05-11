@@ -24,23 +24,21 @@
 EVALUATE
 VAR __promo_sales =
     CALCULATETABLE(
-        SUMMARIZE(
-            'StoreSales',
-            'StoreSales'[ss_item_sk],
-            "promo_revenue", SUM('StoreSales'[ss_ext_sales_price])
+        ADDCOLUMNS(
+            SUMMARIZE('StoreSales', 'StoreSales'[ss_item_sk]),
+            "promo_revenue", CALCULATE(SUM('StoreSales'[ss_ext_sales_price]))
         ),
-        'DateDim'[d_year]              = 2002,
-        'DateDim'[d_qoy]               = 2,
-        'Promotion'[p_channel_tv]      = "N",
+        'DateDim'[d_year]                 = 2002,
+        'DateDim'[d_qoy]                  = 2,
+        'Promotion'[p_channel_tv]         = "N",
         'CustomerDemographics'[cd_gender] = "F",
         'HouseholdDemographics'[hd_vehicle_count] > 0
     )
 VAR __total_sales =
     CALCULATETABLE(
-        SUMMARIZE(
-            'StoreSales',
-            'StoreSales'[ss_item_sk],
-            "total_revenue", SUM('StoreSales'[ss_ext_sales_price])
+        ADDCOLUMNS(
+            SUMMARIZE('StoreSales', 'StoreSales'[ss_item_sk]),
+            "total_revenue", CALCULATE(SUM('StoreSales'[ss_ext_sales_price]))
         ),
         'DateDim'[d_year] = 2002,
         'DateDim'[d_qoy]  = 2

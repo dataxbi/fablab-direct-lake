@@ -26,13 +26,15 @@ VAR __spend =
         200,
         FILTER(
             CALCULATETABLE(
-                SUMMARIZE(
-                    'StoreSales',
-                    'Customer'[c_customer_id],
-                    'Customer'[c_first_name],
-                    'Customer'[c_last_name],
-                    'Customer'[c_birth_country],
-                    "total_spend", SUM('StoreSales'[ss_net_paid])
+                ADDCOLUMNS(
+                    SUMMARIZE(
+                        'StoreSales',
+                        'Customer'[c_customer_id],
+                        'Customer'[c_first_name],
+                        'Customer'[c_last_name],
+                        'Customer'[c_birth_country]
+                    ),
+                    "total_spend", CALCULATE(SUM('StoreSales'[ss_net_paid]))
                 ),
                 'DateDim'[d_year] >= 2000,
                 'DateDim'[d_year] <= 2002
