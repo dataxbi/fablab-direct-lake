@@ -1,0 +1,87 @@
+# FabLab Direct Lake Benchmark
+
+Performance benchmark for **Microsoft Fabric Direct Lake** semantic models, using TPC-DS-inspired DAX queries over the same SF100 data as [`fablab-sql-endpoint`](../fablab-sql-endpoint).
+
+## What this benchmarks
+
+Six Direct Lake endpoints are tested:
+
+| Endpoint | Source | Schema |
+|----------|--------|--------|
+| `dl_lakehouse_default` | Lakehouse `LH_01` | `benchmark_default` — no partition, no V-Order |
+| `dl_lakehouse_partitioned` | Lakehouse `LH_01` | `benchmark_partitioned` — `PARTITION BY ss_sold_date_sk` |
+| `dl_lakehouse_vorder` | Lakehouse `LH_01` | `benchmark_vorder` — V-Order enabled at write time |
+| `dl_warehouse` | Warehouse `WH_01` | `benchmark` — standard configuration |
+| `dl_lakehouse_frag` | Lakehouse `LH_01` | `benchmark_frag` — fragmented `store_sales` (~28.8K files) |
+| `dl_warehouse_frag` | Warehouse `WH_01` | `benchmark_frag` — fragmented `store_sales` (~28.8K files) |
+
+Five TPC-DS-inspired DAX queries are run at **SF100 (~100 GB)** scale in two cache modes:
+- **Cold** — first run after capacity resume (true cold cache)
+- **Warm** — 3 repetitions on a hot, active capacity
+
+---
+
+## Repository layout
+
+```
+fablab-direct-lake/
+├── provision/          ← Create Direct Lake semantic models via Fabric REST API + TMDL
+├── tmdl/               ← TMDL templates for the semantic models (8 TPC-DS tables)
+├── dax/                ← Five benchmark DAX queries (q01–q05)
+├── benchmark/          ← Main runner, config, connection and utilities
+├── analysis/           ← Results analysis notebook (charts + statistics)
+├── results/            ← Output CSV/JSON files (committed to repo)
+├── specs/              ← Authoritative project specification (Spanish)
+├── .env.example        ← Environment variable template
+└── requirements.txt
+```
+
+---
+
+## Prerequisites
+
+- Python 3.14+ (`py` launcher on Windows)
+- [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) — `az login` for authentication
+- TPC-DS data already ingested in OneLake (by `fablab-sql-endpoint`)
+
+```powershell
+# Create and activate virtual environment
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+
+# Install Python dependencies
+pip install -r requirements.txt
+
+# Authenticate
+az login
+```
+
+Copy `.env.example` to `.env` and fill in the values.
+
+---
+
+## End-to-end workflow
+
+```
+1. provision/setup_semantic_models.py  → create 6 Direct Lake semantic models
+2. benchmark/runner.py                 → run benchmark (cold + warm blocks)
+3. analysis/analyze_results.ipynb      → compare results across Direct Lake scenarios
+```
+
+---
+
+## Running the benchmark
+
+```powershell
+# Full benchmark (cold + warm)
+py benchmark/runner.py
+
+# Warm only (capacity must already be Active)
+py benchmark/runner.py --warm-only
+
+# Specific endpoints only
+py benchmark/runner.py --endpoints dl_lakehouse_frag dl_warehouse_frag
+
+# Dry run (no actual queries executed)
+py benchmark/runner.py --dry-run
+```
