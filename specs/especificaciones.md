@@ -34,7 +34,7 @@ Las diferencias clave son el **motor de consulta** y el **protocolo de ejecució
 | Punto de conexión | SQL endpoint (LH / WH) | Modelo semántico Direct Lake |
 | Queries | 5 archivos `.sql` | 5 archivos `.dax` (`EVALUATE ...`) |
 | Aprovisionamiento adicional | Solo LH + WH (ya existentes) | 6 modelos semánticos Direct Lake |
-| Protocolo de caché | Pausa/reanuda capacidad → cold → warm | **Calentamiento no medido → warm medido (capacidad siempre activa)** |
+| Protocolo de caché | Pausa/reanuda capacidad → cold → warm | **Cold medido (1 pasada) → warm medido (3 reps), capacidad siempre activa** |
 | Gestión de capacidad | Pausa/reanuda via Azure ARM API | **No aplica — capacidad permanece activa** |
 
 ---
@@ -44,7 +44,7 @@ Las diferencias clave son el **motor de consulta** y el **protocolo de ejecució
 ### Dentro del alcance
 - Creación de modelos semánticos Direct Lake (uno por escenario) via Fabric REST API
 - Ejecución de 5 queries DAX equivalentes a las SQL del proyecto hermano
-- Calentamiento no medido seguido de medición warm (3 repeticiones por combinación)
+- Cold medido (1 pasada por endpoint × query) seguido de warm medido (3 repeticiones), con flag `--refresh` opcional para refrescar todos los datasets antes del cold
 - Seis escenarios físicos: 3 configs de Lakehouse + 1 Warehouse + 2 fragmentados; **`dl_lakehouse_frag` se aprovisiona pero no se benchmarca** (su refresco Direct Lake falla por el exceso de ficheros Parquet)
 - Exportación de resultados a CSV y JSON
 - Análisis comparativo entre los cinco escenarios Direct Lake benchmarcados
@@ -197,20 +197,23 @@ Endpoints:    dl_lakehouse_default | dl_lakehouse_partitioned | dl_lakehouse_vor
               (dl_lakehouse_frag se aprovisiona pero NO se benchmarca)
 Scale factor: SF100 (único)
 Queries:      Q1 | Q2 | Q3 | Q4 | Q5
-Caché:        warmup no medido (1 pasada) | warm medido (3 reps)
+Caché:        cold medido (1 pasada) | warm medido (3 reps) | --refresh opcional
 ```
 
 **Total de ejecuciones medidas**:
-- Warm: 5 endpoints × 5 queries × 3 reps = **75 ejecuciones** (las únicas guardadas)
-- Warmup: 5 endpoints × 5 queries × 1 pasada = 25 ejecuciones (no medidas, no guardadas)
+- Cold: 5 endpoints × 5 queries × 1 pasada = **25 ejecuciones** (`cache_mode="cold"`, `repetition=0`)
+- Warm: 5 endpoints × 5 queries × 3 reps = **75 ejecuciones** (`cache_mode="warm"`, `repetition=1..3`)
+- **Total: 100 ejecuciones medidas y guardadas**
 
 ### Orden de ejecución
 
 ```
-1. Bloque de calentamiento: ejecutar todos los (endpoint × query) UNA vez
-   → SIN medir, SIN guardar resultados (solo calienta las cachés)
+0. (Opcional, con flag --refresh) refrescar cada dataset Direct Lake
+   → garantiza estado en frío real antes del bloque cold
+1. Bloque cold: ejecutar todos los (endpoint × query) UNA vez
+   → MIDIENDO cada ejecución (cache_mode="cold", repetition=0)
 2. Bloque warm: ejecutar todos los (endpoint × query) 3 veces
-   → MIDIENDO cada ejecución y guardando resultados
+   → MIDIENDO cada ejecución (cache_mode="warm", repetition=1..3)
 ```
 
 > **Nota:** La capacidad Fabric permanece **siempre activa** durante todo el benchmark.
@@ -220,7 +223,7 @@ Caché:        warmup no medido (1 pasada) | warm medido (3 reps)
 
 ## 9. Métricas capturadas
 
-Por cada ejecución individual (solo bloque warm):
+Por cada ejecución individual (bloques cold y warm):
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -229,8 +232,8 @@ Por cada ejecución individual (solo bloque warm):
 | `endpoint` | string | ID del endpoint (uno de los 6) |
 | `scale_factor` | string | `SF100` |
 | `query_id` | string | `q01`–`q05` |
-| `cache_mode` | string | Siempre `warm` (el calentamiento previo no se mide) |
-| `repetition` | int | Número de repetición (1, 2, 3) |
+| `cache_mode` | string | `cold` (rep=0) o `warm` (rep=1..N) |
+| `repetition` | int | Número de repetición (0 para cold, 1..N para warm) |
 | `elapsed_ms` | float | Tiempo transcurrido en milisegundos (client-side) |
 | `rows_returned` | int | Número de filas devueltas por la query DAX |
 | `status` | string | `success`, `error`, `timeout` |
@@ -270,7 +273,7 @@ fablab-direct-lake/
 │   ├── q04_complex_tpcds.dax
 │   └── q05_window_function.dax
 ├── benchmark/
-│   ├── runner.py                  # Ejecutor principal (cold/warm, pause/resume)
+│   ├── runner.py                  # Ejecutor principal (cold + warm, --refresh opcional)
 │   ├── config.yaml                # Matriz de pruebas
 │   ├── connection.py              # DAX via Power BI REST API executeQueries
 │   └── utils.py                  # Timer, logging, serialización (RunResult)

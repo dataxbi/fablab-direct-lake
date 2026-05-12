@@ -4,7 +4,7 @@
 
 This project benchmarks the performance of **Microsoft Fabric Direct Lake** semantic models by executing DAX queries against TPC-DS data stored in OneLake. It is the Direct Lake companion to `fablab-sql-endpoint`, using the same data and the same six configurations, but measuring DAX query latency via the Power BI REST API instead of SQL via ODBC.
 
-The benchmark protocol uses a **warmup + warm** approach: all queries are run once unmeasured to prime the cache, then run N times with timing recorded. The Fabric capacity remains **always active** — no pause/resume cycle.
+The benchmark protocol uses a **cold + warm** approach: each query is run once and measured (`cache_mode="cold"`, `repetition=0`), then run N times measured as warm (`cache_mode="warm"`, `repetition=1..N`). An optional `--refresh` flag refreshes every dataset before the cold block to guarantee a true cold-cache state. The Fabric capacity remains **always active** — no pause/resume cycle.
 
 The goal is to produce objective latency metrics across six Direct Lake scenarios that inform decisions about Direct Lake performance under different Lakehouse configurations and fragmentation levels.
 
@@ -70,8 +70,8 @@ fablab-direct-lake/
 
 - **Scale factor**: SF100 only (~100 GB)
 - **Queries**: Q1–Q5 (see `dax/`)
-- **Cache protocol**: warmup (1 unmeasured pass) + warm (3 measured repetitions)
-- **Total measured executions**: 75 (5 endpoints × 5 queries × 3 reps)
+- **Cache protocol**: cold (1 measured pass per endpoint × query) + warm (3 measured repetitions). Optional `--refresh` flag refreshes datasets first.
+- **Total measured executions**: 100 (5 endpoints × 5 queries × (1 cold + 3 warm))
 - **Capacity**: always active — no pause/resume
 
 ### Execution Order
@@ -87,12 +87,12 @@ fablab-direct-lake/
 1. **DAX via Power BI REST API** — `POST /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/executeQueries`. Returns JSON response; row count extracted from `results[0].tables[0].rows`. No ODBC driver needed.
 2. **Direct Lake on OneLake — cross-workspace binding via TMDL** — All six semantic models use **Direct Lake on OneLake**: the `AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/{DATA_WORKSPACE_ID}/{artifact_id}", [HierarchicalNavigation=true])` connector reads Delta files directly from OneLake, bypassing the SQL analytics endpoint entirely. This is distinct from Direct Lake on SQL (`Sql.Database()` / `OneLake.SqlAnalytics()`), which is NOT used here. Models are deployed to workspace `FabLab_Direct_Lake` but bind to Lakehouse/Warehouse data in workspace `FabLab_SQL_Endpoint` (identified by `DATA_WORKSPACE_ID`) using explicit artifact GUIDs (not friendly names) for reliable cross-workspace binding. The `{DATASOURCE_FUNCTION}` placeholder in `model.tmdl` is replaced at provision time by `setup_semantic_models.py` with the full `AzureStorage.DataLake(...)` call. Schema resolution is handled per-table via `schemaName` in the entity partition (NOT in the M expression). Each table uses an entity-type partition (`mode: directLake`, `entityName`, `schemaName`, `expressionSource: DatabaseQuery`), which is the standard TMDL form for Direct Lake on OneLake.
 3. **Authentication via Azure CLI** — `az account get-access-token --resource https://analysis.windows.net/powerbi/api`. Same pattern as `fablab-sql-endpoint`, different resource scope.
-4. **Warmup + warm protocol** — all queries run once unmeasured (warmup), then 3× measured (warm). Capacity always stays active; no pause/resume needed.
+4. **Cold + warm protocol** — the first execution per (endpoint × query) is measured as `cache_mode="cold"` (rep=0); the next 3 are measured as `cache_mode="warm"` (rep=1..3). Capacity always stays active; no pause/resume needed. The runner accepts `--refresh` to refresh every dataset before the cold block (true cold state).
 5. **Secrets via environment variables only** — never hardcoded. See `.env.example`.
 6. **Six separate semantic models** — one per scenario. Each has identical schema (8 tables, 7 relationships) but different Delta table binding (schema name + lakehouse vs warehouse source).
 7. **DAX queries are schema-agnostic** — unlike SQL queries with `_S_` placeholder, DAX queries reference table names directly (e.g. `'StoreSales'`). The schema context is embedded in the semantic model binding, not in the query text.
 8. **`runner.py --endpoints` flag** — same as `fablab-sql-endpoint`. Pass endpoint IDs to run only a subset.
-9. **`cache_mode` always `warm`** — results CSV/JSON only contain warm executions. Warmup pass is silent (logged but not saved).
+9. **`cache_mode` is `cold` or `warm`** — first execution per (endpoint × query) is recorded as `cold` (rep=0); subsequent measured repetitions are `warm` (rep=1..N). Both are saved to results CSV/JSON.
 10. **Results committed to repo** — `results/benchmark_{timestamp}.csv` and `results/benchmark_{timestamp}.json`.
 
 ---
@@ -131,8 +131,8 @@ Table name mapping (semantic model → Delta table):
 | `endpoint` | string | One of the 5 benchmarked endpoint IDs |
 | `scale_factor` | string | `SF100` |
 | `query_id` | string | `q01`–`q05` |
-| `cache_mode` | string | Always `warm` (warmup pass is unmeasured) |
-| `repetition` | int | Repetition number (1, 2, 3) |
+| `cache_mode` | string | `cold` (rep=0) or `warm` (rep=1..N) |
+| `repetition` | int | Repetition number (0 for cold, 1..N for warm) |
 | `elapsed_ms` | float | Client-side elapsed time in milliseconds |
 | `rows_returned` | int | Number of rows in the DAX result set |
 | `status` | string | `success`, `error`, or `timeout` |
