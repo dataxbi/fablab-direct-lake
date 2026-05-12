@@ -1,0 +1,4 @@
+schema,delta_log_source,vorder_property_raw,actual_vorder_enabled,expected_vorder_enabled,check_vorder,actual_partition_layout_ss_sold_date_sk,expected_partition_layout_ss_sold_date_sk,check_partition_layout,compliant
+benchmark_default,00000000000000000000.json,,False,False,True,False,False,True,True
+benchmark_partitioned,00000000000000000000.json,,False,False,True,True,True,True,True
+benchmark_vorder,00000000000000000000.json,true,True,True,True,False,False,True,True
