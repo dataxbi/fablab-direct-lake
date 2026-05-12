@@ -9,7 +9,7 @@
 
 ## 1. Objetivo
 
-Medir el rendimiento del modo **Direct Lake** de los modelos semánticos de Microsoft Fabric ejecutando queries DAX equivalentes a las queries SQL del benchmark `fablab-sql-endpoint`, sobre los mismos datos TPC-DS en las mismas condiciones de escala, caché y configuración de tablas.
+Medir el rendimiento del modo **Direct Lake** de los modelos semánticos de Microsoft Fabric ejecutando queries DAX equivalentes a las queries SQL del benchmark [fablab-sql-endpoint](https://github.com/dataxbi/fablab-sql-endpoint), sobre los mismos datos TPC-DS en las mismas condiciones de escala, caché y configuración de tablas.
 
 El resultado del proyecto será un conjunto de métricas objetivas (latencias, fiabilidad) que permitirán comparar el rendimiento de los cinco escenarios benchmarcados de Direct Lake entre sí, y estimar el impacto de:
 - La configuración de las tablas Delta en el Lakehouse (sin optimización, particionado, V-Order)

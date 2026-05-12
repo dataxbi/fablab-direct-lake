@@ -76,8 +76,9 @@ fablab-direct-lake/
 
 ### Execution Order
 ```
-1. Warmup block: run all (endpoint × query) once — NOT timed, NOT saved
-2. Warm block:   run all (endpoint × query) 3 times — TIMED, saved to results
+1. (Optional `--refresh`) refresh all endpoint datasets — guarantees true cold state
+2. Cold block: run all (endpoint × query) once — TIMED, saved (`cache_mode="cold"`, `rep=0`)
+3. Warm block: run all (endpoint × query) 3 times — TIMED, saved (`cache_mode="warm"`, `rep=1..3`)
 ```
 
 ---
