@@ -16,9 +16,10 @@ Six Direct Lake semantic models are provisioned, but **only five are benchmarked
 
 > _Provisioned but excluded_: `dl_lakehouse_frag` (Lakehouse `LH_01`, schema `benchmark_frag` with ~28.8K Parquet files). The model is created so the scenario remains reproducible, but its refresh failure means it is not part of the benchmark matrix.
 
-Five TPC-DS-inspired DAX queries are run at **SF100 (~100 GB)** scale with a **warmup + warm** protocol:
-- **Warmup** — all queries run once unmeasured to prime the Direct Lake cache
-- **Warm** — 3 measured repetitions per query/endpoint combination
+Five TPC-DS-inspired DAX queries are run at **SF100 (~100 GB)** scale with a **cold + warm** protocol:
+- **Cold** — each query runs once and is **measured** (`cache_mode="cold"`, `repetition=0`). Captures the cost of the first hit on a fresh Direct Lake cache.
+- **Warm** — 3 measured repetitions per query/endpoint combination (`cache_mode="warm"`, `repetition=1..3`).
+- Optional `--refresh` flag refreshes every dataset before the cold block to guarantee a true cold state.
 
 The Fabric capacity stays **always active** — no pause/resume cycle.
 
@@ -76,8 +77,11 @@ Copy `.env.example` to `.env` and fill in the values.
 ## Running the benchmark
 
 ```powershell
-# Full benchmark (warmup + warm)
+# Full benchmark (cold + warm)
 py benchmark/runner.py
+
+# Refresh datasets first to guarantee a true cold-cache measurement
+py benchmark/runner.py --refresh
 
 # Specific endpoints only
 py benchmark/runner.py --endpoints dl_warehouse dl_warehouse_frag

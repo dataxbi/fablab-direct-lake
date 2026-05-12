@@ -13,6 +13,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 
 import requests
 from dotenv import load_dotenv
@@ -77,3 +78,54 @@ def execute_dax(
         return len(rows), "success"
     except (KeyError, IndexError, ValueError) as exc:
         return 0, f"error: malformed response — {exc}"
+
+
+def refresh_dataset(
+    workspace_id: str,
+    dataset_id: str,
+    token: str,
+    display_name: str = "",
+    timeout_sec: int = 600,
+    poll_interval_sec: int = 10,
+) -> str:
+    """
+    Trigger a Power BI dataset refresh and poll until it completes.
+
+    Returns the final refresh status ("Completed", "Failed", "Disabled", etc.).
+    Raises RuntimeError on HTTP/API errors or timeout (not on a "Failed" status).
+    """
+    label = display_name or dataset_id
+    base = f"{POWERBI_API}/groups/{workspace_id}/datasets/{dataset_id}/refreshes"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+
+    resp = requests.post(base, json={"notifyOption": "NoNotification"},
+                         headers=headers, timeout=60)
+    if resp.status_code not in (200, 202):
+        raise RuntimeError(
+            f"Refresh request failed for '{label}': "
+            f"{resp.status_code} {resp.text[:300]}"
+        )
+
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        time.sleep(poll_interval_sec)
+        poll = requests.get(f"{base}?$top=1", headers=headers, timeout=30)
+        if not poll.ok:
+            raise RuntimeError(
+                f"Refresh polling failed for '{label}': "
+                f"{poll.status_code} {poll.text[:300]}"
+            )
+        items = poll.json().get("value", [])
+        if not items:
+            continue
+        status = items[0].get("status", "Unknown")
+        if status not in ("Unknown", "InProgress"):
+            return status
+        logger.info("  Refresh in progress for '%s' ...", label)
+
+    raise RuntimeError(
+        f"Timed out waiting for refresh of '{label}' after {timeout_sec}s."
+    )

@@ -3,16 +3,19 @@ benchmark/runner.py
 Main TPC-DS benchmark runner for Fabric Direct Lake semantic models.
 
 Execution order per scale-factor block:
-  1. Warmup block: run all (endpoint × query) once — NOT timed, NOT saved.
-     This primes the Direct Lake cache on an already-active capacity.
-  2. Warm block: run all (endpoint × query) N times — TIMED, saved to results.
+  1. (Optional, with --refresh) Refresh every endpoint dataset to guarantee
+     a true cold cache state.
+  2. Cold block: run all (endpoint × query) once — TIMED, saved with
+     cache_mode="cold", repetition=0.
+  3. Warm block: run all (endpoint × query) N times — TIMED, saved with
+     cache_mode="warm", repetition=1..N.
 
 The Fabric capacity is assumed to be always active. No pause/resume is performed.
 
 Usage:
     py benchmark/runner.py [--config benchmark/config.yaml] [--sf SF10 SF100]
                            [--endpoints dl_warehouse dl_warehouse_frag]
-                           [--dry-run]
+                           [--refresh] [--dry-run]
 """
 
 import argparse
@@ -27,7 +30,7 @@ from dotenv import load_dotenv
 # Ensure project root is on sys.path so sibling packages are importable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from benchmark.connection import execute_dax, get_access_token
+from benchmark.connection import execute_dax, get_access_token, refresh_dataset
 from benchmark.utils import RunResult, Timer, save_results, setup_logging
 
 load_dotenv()
@@ -44,6 +47,7 @@ def run_dax_query(
     query_id: str,
     dax: str,
     repetition: int,
+    cache_mode: str,
     scale_factor: str,
     group_id: str,
     token: str,
@@ -61,7 +65,7 @@ def run_dax_query(
         endpoint=endpoint_id,
         scale_factor=scale_factor,
         query_id=query_id,
-        cache_mode="warm",
+        cache_mode=cache_mode,
         repetition=repetition,
         elapsed_ms=round(t.elapsed_ms, 2),
         rows_returned=rows,
@@ -69,8 +73,8 @@ def run_dax_query(
         error_message=error_msg,
     )
     logger.info(
-        "[%s] %s | %s | rep=%d | %.0f ms | rows=%d | %s",
-        scale_factor, endpoint_id, query_id,
+        "[%s] %s | %s | %-4s | rep=%d | %.0f ms | rows=%d | %s",
+        scale_factor, endpoint_id, query_id, cache_mode,
         repetition, result.elapsed_ms, rows, final_status,
     )
     return result
@@ -85,6 +89,7 @@ def run_benchmark(
     scale_factors: list[str],
     dry_run: bool,
     endpoints_filter: list[str] | None = None,
+    refresh: bool = False,
 ) -> list[RunResult]:
     group_id = os.path.expandvars(config["powerbi_group_id"])
 
@@ -118,19 +123,38 @@ def run_benchmark(
         logger.info("Starting scale factor block: %s", sf)
         logger.info("=" * 60)
 
-        # --- Warmup block (1 pass each, NOT measured, NOT saved) ---
-        logger.info("Warmup block (%s) — priming Direct Lake cache, not measuring...", sf)
+        # --- Optional refresh to guarantee true cold state ---
+        if refresh:
+            logger.info("Refreshing %d endpoint dataset(s) to force cold state...", len(endpoints))
+            for ep_id, ep_cfg in endpoints.items():
+                if dry_run:
+                    logger.info("[DRY-RUN] refresh | %s | %s", sf, ep_id)
+                    continue
+                dataset_id = os.path.expandvars(ep_cfg["dataset_id"])
+                logger.info("  Refreshing %s ...", ep_id)
+                status = refresh_dataset(group_id, dataset_id, token, ep_id)
+                if status != "Completed":
+                    raise RuntimeError(
+                        f"Refresh of '{ep_id}' ended with status={status}"
+                    )
+                logger.info("  Refresh completed for %s.", ep_id)
+
+        # --- Cold block (1 pass each, MEASURED, cache_mode="cold", rep=0) ---
+        logger.info("Cold block (%s) — measuring first execution per (endpoint, query)...", sf)
         for ep_id, ep_cfg in endpoints.items():
             for qid, dax in queries.items():
                 if dry_run:
-                    logger.info("[DRY-RUN] warmup | %s | %s | %s", sf, ep_id, qid)
+                    logger.info("[DRY-RUN] cold | %s | %s | %s | rep=0", sf, ep_id, qid)
                     continue
-                dataset_id = os.path.expandvars(ep_cfg["dataset_id"])
-                with Timer() as t:
-                    _, status = execute_dax(group_id, dataset_id, dax, token, timeout_sec)
-                logger.debug("warmup | %s | %s | %s | %.0f ms | %s", sf, ep_id, qid, t.elapsed_ms, status)
+                result = run_dax_query(
+                    ep_id, ep_cfg, qid, dax,
+                    repetition=0, cache_mode="cold",
+                    scale_factor=sf, group_id=group_id,
+                    token=token, timeout_sec=timeout_sec,
+                )
+                all_results.append(result)
 
-        # --- Warm block (N repetitions each, MEASURED) ---
+        # --- Warm block (N repetitions each, MEASURED, cache_mode="warm") ---
         logger.info("Warm block (%s, %d reps)...", sf, warm_reps)
         for rep in range(1, warm_reps + 1):
             for ep_id, ep_cfg in endpoints.items():
@@ -139,7 +163,10 @@ def run_benchmark(
                         logger.info("[DRY-RUN] warm | %s | %s | %s | rep=%d", sf, ep_id, qid, rep)
                         continue
                     result = run_dax_query(
-                        ep_id, ep_cfg, qid, dax, rep, sf, group_id, token, timeout_sec
+                        ep_id, ep_cfg, qid, dax,
+                        repetition=rep, cache_mode="warm",
+                        scale_factor=sf, group_id=group_id,
+                        token=token, timeout_sec=timeout_sec,
                     )
                     all_results.append(result)
 
@@ -185,6 +212,14 @@ def main() -> None:
         ),
     )
     parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help=(
+            "Refresh every endpoint dataset before the cold block to guarantee a "
+            "true cold cache state. Adds several minutes to the run."
+        ),
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print what would be executed without actually running queries.",
@@ -204,6 +239,7 @@ def main() -> None:
         scale_factors,
         dry_run=args.dry_run,
         endpoints_filter=args.endpoints,
+        refresh=args.refresh,
     )
 
 

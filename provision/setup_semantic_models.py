@@ -30,6 +30,10 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+# Ensure project root is importable so we can reuse benchmark.connection
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from benchmark.connection import refresh_dataset as _refresh_dataset  # noqa: E402
+
 load_dotenv()
 logger = logging.getLogger(__name__)
 
@@ -233,57 +237,6 @@ def _create_model(
     )
 
 
-def _refresh_dataset(
-    workspace_id: str,
-    dataset_id: str,
-    display_name: str,
-    token: str,
-    timeout_sec: int = 600,
-    poll_interval_sec: int = 10,
-) -> str:
-    """
-    Trigger a Power BI dataset refresh and poll until it completes.
-    Returns the final refresh status ("Completed", "Failed", "Disabled", etc.).
-    Raises RuntimeError on HTTP/API errors (not on a "Failed" refresh status).
-    """
-    import time
-
-    base = f"{POWERBI_API}/groups/{workspace_id}/datasets/{dataset_id}/refreshes"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-    }
-    body = {"notifyOption": "NoNotification"}
-
-    resp = requests.post(base, json=body, headers=headers, timeout=60)
-    if resp.status_code not in (200, 202):
-        raise RuntimeError(
-            f"Refresh request failed for '{display_name}': "
-            f"{resp.status_code} {resp.text[:300]}"
-        )
-
-    deadline = time.time() + timeout_sec
-    while time.time() < deadline:
-        time.sleep(poll_interval_sec)
-        poll = requests.get(f"{base}?$top=1", headers=headers, timeout=30)
-        if not poll.ok:
-            raise RuntimeError(
-                f"Refresh polling failed for '{display_name}': "
-                f"{poll.status_code} {poll.text[:300]}"
-            )
-        items = poll.json().get("value", [])
-        if not items:
-            continue
-        status = items[0].get("status", "Unknown")
-        if status != "Unknown" and status != "InProgress":
-            return status
-        logger.info("  Refresh in progress for '%s' ...", display_name)
-
-    raise RuntimeError(
-        f"Timed out waiting for refresh of '{display_name}' after {timeout_sec}s."
-    )
-
-
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -348,7 +301,7 @@ def main() -> None:
         allow_refresh_failure = ep["id"] == "dl_lakehouse_frag"
         try:
             logger.info("  Refreshing %s ...", ep["display_name"])
-            status = _refresh_dataset(workspace_id, item_id, ep["display_name"], token)
+            status = _refresh_dataset(workspace_id, item_id, token, ep["display_name"])
             if status == "Completed":
                 logger.info("  Refresh completed for %s.", ep["display_name"])
             elif allow_refresh_failure:

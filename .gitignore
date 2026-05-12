@@ -25,3 +25,6 @@ Thumbs.db
 .ipynb_checkpoints/
 
 # Results are committed intentionally — do NOT add results/ here
+
+# Transient runner logs
+results/*.log
