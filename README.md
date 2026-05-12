@@ -1,6 +1,6 @@
 # FabLab Direct Lake Benchmark
 
-Performance benchmark for **Microsoft Fabric Direct Lake** semantic models, using TPC-DS-inspired DAX queries over the same SF100 data as [`fablab-sql-endpoint`](../fablab-sql-endpoint).
+Performance benchmark for **Microsoft Fabric Direct Lake** semantic models, using TPC-DS-inspired DAX queries over the same SF100 data as [`fablab-sql-endpoint`](https://github.com/dataxbi/fablab-sql-endpoint).
 
 ## What this benchmarks
 
